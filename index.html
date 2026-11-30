@@ -202,6 +202,7 @@ footer p { margin: 0; }
       </div>
       <div class="controls"><span class="note">종별 고르기</span><div class="chips" id="grchips"></div></div>
       <p class="note" id="yearnote"></p>
+      <p class="note" id="grhint" hidden></p>
       <p class="note" id="qhint" hidden></p>
       <div class="scroll"><table id="list"></table></div>
       <p class="note" id="more"></p>
@@ -464,13 +465,17 @@ function drawSearch() {
   $("sgsel").value = S.sgg; $("sgsel").parentElement.hidden = !S.sido;
   $("grchips").innerHTML = GSX.map(g => `<button class="chip" type="button" data-gr="${g}" aria-pressed="${S.gr.includes(g)}"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]} <b>${scope().filter(r => r.g[yi] === g).length}</b></button>`).join("");
   $("yearnote").textContent = `${S.year}년 자료 분석에는 ${D.snapshot[yi]} 기준 종별을 씁니다.` + (temp ? " 12월 기준 파일이 아직 없어 가장 최근 시점을 임시로 보여 줍니다." : "");
+  const hidden = S.q.trim() ? scope().filter(r => !S.gr.includes(r.g[yi]) && (!S.sgg || r.sgg === S.sgg) && hit(r, loose(S.q))) : [];
+  $("grhint").hidden = !hidden.length;
+  $("grhint").innerHTML = hidden.length ? `<b>종별 조건 때문에 가려진 기관이 ${hidden.length}곳 있습니다.</b> ${hidden.slice(0, 4).map(r => esc(`${r.name}(${S.year}년 기준 ${r.g[yi] < 0 ? NONE : LONG[r.g[yi]]})`)).join(", ")}${hidden.length > 4 ? " 등" : ""}. <button class="link" type="button" id="grall">모두 보기</button>` : "";
   const qq = loose(S.q), out = S.sido && qq.length >= 2 ? D.rows.filter(r => r.sido !== S.sido && (isStrict(qq) ? nameMatch(r, qq) > 0 : r._names.some(n => n.includes(qq)))) : [];
   $("qhint").hidden = !out.length;
   $("qhint").innerHTML = out.length ? `<b>다른 지역에 '${esc(S.q.trim())}' 이름의 기관이 ${out.length}곳 있습니다.</b> ${out.slice(0, 5).map(r => esc(`${r.name}(${r.sido} ${r.sgg})`)).join(", ")}${out.length > 5 ? " 등" : ""}. 이름이 같아도 다른 병원일 수 있으니 주소를 확인하세요. 전체를 보려면 위 지역을 '전국'으로 바꾸세요.` : "";
   $("list").innerHTML = `<thead><tr><th>기관</th><th>주소</th><th>${stripHead()}</th><th>종별 구분</th></tr></thead><tbody>` +
     (rs.length ? rs.slice(0, S.limit).map(r => `<tr><td>${nameCell(r, false)}</td>
         <td style="min-width:200px">${esc(r.addr)}</td><td>${strip(r, [yi])}</td><td>${badge(r.g[yi])}</td></tr>`).join("")
-      : empty(4, "이 조건에 맞는 기관이 E-gen 자료에 없습니다. 위에서 종별을 더 고르거나 지역을 전국으로 바꿔도 없으면 두 파일에 없는 병원이므로 <b>응급의료기관/응급실 아닌 의료기관</b>으로 분류합니다. 이름 표기가 다를 수 있으니 이름 일부로도 찾아보세요.")) + `</tbody>`;
+      : hidden.length ? empty(4, "고른 종별에는 없습니다. 위 안내의 '모두 보기'를 누르면 가려진 기관이 나옵니다.")
+      : empty(4, "이 조건에 맞는 기관이 E-gen 자료에 없습니다. 지역을 전국으로 바꿔도 없으면 두 파일에 없는 병원이므로 <b>응급의료기관/응급실 아닌 의료기관</b>으로 분류합니다. 이름 표기가 다를 수 있으니 이름 일부로도 찾아보세요.")) + `</tbody>`;
   $("more").innerHTML = rs.length > S.limit ? `${S.limit}곳까지 표시했습니다. <button class="ghost" type="button" id="showall">나머지 ${rs.length - S.limit}곳 더 보기</button>` : "";
 }
 function lookup(text) {
@@ -543,7 +548,7 @@ function drawFlow() {
 function drawRegion() {
   const rows = scope(), key = S.sido ? "sgg" : "sido", y = S.ar, prev = Math.max(0, y - 1);
   $("areatitle").textContent = `지역별 종별 구성 · ${S.sido || "전국"}`;
-  const areas = [...new Set(rows.map(r => r[key]))].sort(ko);
+  const areas = [...new Set(rows.map(r => r[key]).concat(RC && S.sido === "경기도" ? Object.keys(RC.fire.by) : []))].sort(ko);
   const line = (label, rs, btn) => { const n = GS.map(g => rs.filter(r => r.g[y] === g).length), tot = n.reduce((p, c) => p + c);
     return `<tr${btn ? "" : ' class="on"'}><td>${btn ? `<button type="button" class="link" data-area="${esc(label)}">${esc(label)}</button>` : `<b>${esc(label)}</b>`}</td>
       ${n.map(v => `<td class="num">${v || "·"}</td>`).join("")}<td class="num"><b>${tot}</b></td>
@@ -690,6 +695,7 @@ document.addEventListener("click", e => {
   else if (b.dataset.area) { if (S.sido) { S.sgg = b.dataset.area; location.hash = "search"; return; } S.sido = b.dataset.area; $("sido").value = S.sido; }
   else if (b.id === "reset") { S.sgg = ""; S.q = ""; $("q").value = ""; S.gr = [0, 1, 2, 3, 4]; }
   else if (b.id === "showall") S.limit = 1e9;
+  else if (b.id === "grall") S.gr = [0, 1, 2, 3, 4, -1];
   else if (b.id === "run") S.batch = runBatch();
   else if (b.id === "x-list") return saveXlsx(`응급의료기관_종별_${where().replace(/\s/g, "_")}_${S.year}`,
     [["기관명", "시도", "시군구", "주소", "기관분류", "종별 구분"]].concat(filtered().map(r => [r.name, r.sido, r.sgg, r.addr, r.type, full(r.g[yearIdx(S.year)])])));
