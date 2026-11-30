@@ -24,6 +24,10 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--fo
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 16px; }
 .top img { height: 44px; width: auto; display: block; }
 .top span { color: var(--muted); font-size: 13px; text-align: right; }
+.topright { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; }
+.topright form { display: inline-flex; gap: 6px; } .topright input { font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; width: 150px; }
+.topright .ghost, .topright .btn { padding: 5px 14px; font-size: 13.5px; }
+.kind.ref { color: var(--muted); } .kind.keep { color: #9aa1ad; border-color: var(--line); }
 .gnb { background: var(--blue); }
 .gnb .in { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 0 20px; }
 .gnb a { color: #fff; text-decoration: none; text-align: center; padding: 14px 6px; font-size: 16px; font-weight: 600;
@@ -144,11 +148,17 @@ footer p { margin: 0; }
 <body>
 <div class="in top">
   <img src="logo.png" alt="경기도 외상체계지원단">
-  <span id="asof"></span>
+  <div class="topright">
+    <span id="asof"></span>
+    <button class="ghost" id="login" type="button" hidden>관계자 로그인</button>
+    <form id="loginform" hidden><input type="password" id="pw" placeholder="비밀번호" aria-label="관계자 비밀번호" autocomplete="current-password">
+      <button class="btn" type="submit">확인</button></form>
+    <span class="note" id="loginmsg"></span>
+  </div>
 </div>
 <nav class="gnb"><div class="in" id="tabs">
   <a href="#summary">요약</a><a href="#search">병원 검색</a><a href="#changes">변경 목록</a>
-  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a><a href="#review" hidden>자원 변경 검토</a>
+  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a><a href="#review" hidden>자원 변경 검토</a><a href="#guideline" hidden>지침 대조</a>
 </div></nav>
 
 <main class="in">
@@ -314,6 +324,28 @@ footer p { margin: 0; }
       <p class="note">'지침 검토' 표시는 이 컴퓨터의 이 브라우저에만 저장됩니다. 다른 사람과 나누려면 엑셀로 받아 전달하세요.</p>
     </section>
   </div>
+  <!-- 지침 대조 (관계자용: output/private.js 를 비밀번호로 풀었을 때만 보임) -->
+  <div class="tab" id="t-guideline" hidden>
+    <div>
+      <div class="banner"><p>작년 <em>지역별 이송지침 표</em>를 지금 자원과 맞춰 보고 <em>올해 고칠 곳</em>을 제안합니다. 자동으로 맞춘 것이라 틀릴 수 있으니 확인한 뒤 쓰세요. 핫라인 번호가 있어 관계자만 볼 수 있습니다.</p></div>
+      <div class="bannerbody"><p class="note" id="gdsrc"></p></div>
+    </div>
+    <section>
+      <h2>시군별 제안 건수</h2>
+      <div class="scroll"><table id="gdarea"></table></div>
+    </section>
+    <section>
+      <div class="rowhead"><h2 id="gdtitle">지침 표</h2><button class="ghost" id="x-guideline" type="button">올해 지침 엑셀로 받기 (31개 시군)</button></div>
+      <div class="controls">
+        <label>시군 <select id="gdsg"></select></label>
+        <span class="note">구분</span><div class="chips" id="gdcats"></div>
+      </div>
+      <div class="controls"><span class="note">제안</span><div class="chips" id="gdstates"></div>
+        <button class="ghost" id="gdreset" type="button">조건 지우기</button></div>
+      <div class="scroll"><table class="rv" id="gdlist"></table></div>
+      <p class="note">엑셀은 작년과 같은 열(구분·명칭·핫라인·주소·좌표·사전연락 필요 여부·비고·변경 사항)로 시군마다 시트 하나씩 나옵니다. '변경 사항' 열에 올해 제안이 들어가고, '참고'(응급의료시설)는 넣지 않습니다.</p>
+    </section>
+  </div>
 </main>
 
 <footer><div class="in">
@@ -323,6 +355,7 @@ footer p { margin: 0; }
 
 <script src="output/data.js"></script>
 <script src="output/changes.js"></script>
+<script src="output/private.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 const SHORT = ["외상", "권역", "센터", "기관", "시설"], NONE = "미등재";
@@ -498,12 +531,12 @@ function drawReview() {
   $("rvcats").innerHTML = RC.cats.map(c => { const n = all.filter(it => it.cat === c && rvPass(it, "cat")).length;
     return `<button class="chip" type="button" data-rvcat="${c}" aria-pressed="${R.cats.includes(c)}">${c} <b>${all.some(it => it.cat === c) ? n : c === "소방헬기 인계점" ? "추가 예정" : "자료 없음"}</b></button>`; }).join("");
   $("rvstates").innerHTML = RV_STATES.map(st => `<button class="chip" type="button" data-rvstate="${st}" aria-pressed="${R.states.includes(st)}">${st} <b>${all.filter(it => rvState(it) === st && rvPass(it, "state")).length}</b></button>`).join("");
-  const sgs = [...new Set(all.map(it => it.sigun))].sort(ko), cats = RC.cats.filter(c => all.some(it => it.cat === c));
-  $("rvarea").innerHTML = `<thead><tr><th>시군</th>${cats.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">합계</th><th class="num">반영 필요</th><th class="num">미검토</th></tr></thead><tbody>` +
-    sgs.map(sg => { const its = all.filter(it => it.sigun === sg);
+  const sgs = [...new Set(all.map(it => it.sigun).concat(Object.keys(RC.fire.by)))].sort(ko), cats = RC.cats.filter(c => all.some(it => it.cat === c));
+  $("rvarea").innerHTML = `<thead><tr><th>시군</th>${cats.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">합계</th><th class="num">반영 필요</th><th class="num">미검토</th><th class="num">안전센터(${RC.fire.centers_asof})</th><th class="num">구급차(${RC.fire.amb_asof})</th></tr></thead><tbody>` +
+    sgs.map(sg => { const its = all.filter(it => it.sigun === sg), fr = RC.fire.by[sg] || {};
       return `<tr class="${R.sg === sg ? "on" : ""}"><td><button type="button" class="link" data-rvsg="${esc(sg)}">${esc(sg)}</button></td>
         ${cats.map(c => `<td class="num">${its.filter(it => it.cat === c).length || "·"}</td>`).join("")}<td class="num"><b>${its.length}</b></td>
-        <td class="num">${its.filter(it => rvState(it) === "반영 필요").length || "·"}</td><td class="num">${its.filter(it => rvState(it) === "미검토").length || "·"}</td></tr>`; }).join("") + `</tbody>`;
+        <td class="num">${its.filter(it => rvState(it) === "반영 필요").length || "·"}</td><td class="num">${its.filter(it => rvState(it) === "미검토").length || "·"}</td><td class="num">${fr.centers ?? "·"}</td><td class="num">${fr.amb ?? "·"}</td></tr>`; }).join("") + `</tbody>`;
   $("rvtitle").textContent = `변경 목록 · ${R.sg || "경기도"} ${rs.length}건`;
   $("rvlist").innerHTML = `<thead><tr><th>구분</th><th>시군</th><th>대상</th><th>변경</th><th>변경 전</th><th>변경 후</th><th>시점</th><th>지침 검토</th></tr></thead><tbody>` +
     (rs.length ? rs.map(it => { const st = rvState(it);
@@ -515,12 +548,61 @@ function drawReview() {
     }).join("") : empty(8, "이 조건에 맞는 변경이 없습니다.")) + `</tbody>`;
 }
 
-const DRAW = { review: drawReview, summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
+/* ── 지침 대조 (관계자용) ── */
+let PV = null;                                         // 비밀번호로 푼 자료
+const G = { sg: "", cats: [], states: [] }, GD_STATES = ["변경", "추가 검토", "삭제 검토", "참고", "유지"];
+const GD_KIND = { 변경: "chg", "추가 검토": "add", "삭제 검토": "del", 참고: "ref", 유지: "keep" };
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function unlock(pw) {
+  const E = window.PRIVATE_ENC, base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64(E.salt), iterations: E.iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(E.iv) }, key, b64(E.ct))));
+}
+async function login(pw, quiet) {
+  try { PV = await unlock(pw); } catch (e) { if (!quiet) $("loginmsg").textContent = "비밀번호가 맞지 않습니다."; return; }
+  try { sessionStorage.setItem("egen-grade-pw", pw); } catch (e) {}
+  TABS.push("guideline"); document.querySelector('#tabs a[href="#guideline"]').hidden = false;
+  $("login").hidden = true; $("loginform").hidden = true; $("loginmsg").textContent = "관계자 화면 열림";
+  $("gdsg").innerHTML = `<option value="">전체</option>` + PV.sigun.map(v => `<option>${v}</option>`).join("");
+  $("gdsg").addEventListener("change", e => { G.sg = e.target.value; drawGuideline(); });
+  route();
+}
+const gdPass = (r, skip) => (!G.sg || r.sigun === G.sg) && (skip === "cat" || !G.cats.length || G.cats.includes(r.cat)) && (skip === "state" || !G.states.length || G.states.includes(r.status));
+function drawGuideline() {
+  const all = PV.rows, rs = all.filter(r => gdPass(r)), cats = [...new Set(all.map(r => r.cat))];
+  $("gdsrc").textContent = `지침 원본: ${PV.files.join(", ")} · 응급의료기관: E-gen ${PV.asof.hosp} · 119안전센터: 소방청 ${PV.asof.center} · 헬기인계점: 현황 ${PV.asof.pad}(연락처는 ${PV.asof.pad_tel}) · 만든 날 ${PV.made}`;
+  $("gdcats").innerHTML = cats.map(c => `<button class="chip" type="button" data-gdcat="${c}" aria-pressed="${G.cats.includes(c)}">${c} <b>${all.filter(r => r.cat === c && gdPass(r, "cat")).length}</b></button>`).join("");
+  $("gdstates").innerHTML = GD_STATES.map(st => `<button class="chip" type="button" data-gdstate="${st}" aria-pressed="${G.states.includes(st)}">${st} <b>${all.filter(r => r.status === st && gdPass(r, "state")).length}</b></button>`).join("");
+  const act = ["변경", "추가 검토", "삭제 검토"];
+  $("gdarea").innerHTML = `<thead><tr><th>시군</th>${act.map(a => `<th class="num">${a}</th>`).join("")}<th class="num">참고</th><th class="num">지침 행 수</th></tr></thead><tbody>` +
+    PV.sigun.map(sg => { const its = all.filter(r => r.sigun === sg);
+      return `<tr class="${G.sg === sg ? "on" : ""}"><td><button type="button" class="link" data-gdsg="${sg}">${sg}</button></td>
+        ${act.map(a => `<td class="num">${its.filter(r => r.status === a).length || "·"}</td>`).join("")}
+        <td class="num">${its.filter(r => r.status === "참고").length || "·"}</td><td class="num">${its.filter(r => !["추가 검토", "참고"].includes(r.status)).length}</td></tr>`; }).join("") + `</tbody>`;
+  $("gdtitle").textContent = `지침 표 · ${G.sg || "경기도 전체"} ${rs.length}행`;
+  $("gdlist").innerHTML = `<thead><tr><th>시군</th><th>구분</th><th>명칭</th><th>핫라인</th><th>주소·좌표</th><th>올해 제안</th><th>작년 변경</th></tr></thead><tbody>` +
+    (rs.length ? rs.slice(0, 600).map(r => `<tr><td style="white-space:nowrap">${esc(r.sigun)}</td><td>${esc(r.cat)}</td>
+        <td><div class="hname">${esc(r.name)}</div>${r.pre || r.note ? `<div class="sub">${esc([r.pre, r.note].filter(Boolean).join(" · "))}</div>` : ""}</td>
+        <td>${esc(r.hotline)}</td><td>${esc(r.addr)}${r.coord ? `<div class="sub">${esc(r.coord)}</div>` : ""}</td>
+        <td><span class="kind ${GD_KIND[r.status]}">${r.status}</span>${r.propose ? `<div>${esc(r.propose)}</div>` : ""}${r.ref ? `<div class="sub">${esc(r.ref)}</div>` : ""}</td>
+        <td class="sub">${esc(r.last)}</td></tr>`).join("") : empty(7, "이 조건에 맞는 행이 없습니다.")) + `</tbody>`;
+}
+function saveGuideline() {
+  const mark = r => r.status === "유지" ? "" : r.status + (r.propose ? ": " + r.propose : "");
+  const sheet = sg => [PV.cols].concat(PV.rows.filter(r => r.sigun === sg && r.status !== "참고").map(r => [r.cat, r.name, r.hotline, r.addr, r.coord, r.pre, r.note, mark(r)]));
+  if (!window.XLSX) return saveXlsx("이송지침_보완정보_제안", [["시군", ...PV.cols]].concat(PV.sigun.flatMap(sg => sheet(sg).slice(1).map(r => [sg, ...r]))));
+  const wb = XLSX.utils.book_new();
+  PV.sigun.forEach(sg => { const ws = XLSX.utils.aoa_to_sheet([["업데이트 정보"], [], ...sheet(sg)]); ws["!cols"] = [14, 34, 22, 40, 26, 14, 24, 50].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, sg); });
+  XLSX.writeFile(wb, `중증외상_이송지침_보완정보_제안_${PV.made}.xlsx`);
+}
+
+const DRAW = { guideline: drawGuideline, review: drawReview, summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
 function draw() { DRAW[S.tab](); }
 function route() {
   S.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "summary";
   TABS.forEach(t => $("t-" + t).hidden = t !== S.tab);
-  $("sido").parentElement.hidden = S.tab === "review"; $("title").textContent = S.tab === "review" ? "경기도 응급의료자원 변경 검토" : "응급의료기관 종별 현황";
+  $("sido").parentElement.hidden = ["review", "guideline"].includes(S.tab);
+  $("title").textContent = { review: "경기도 응급의료자원 변경 검토", guideline: "이송지침 대조 (관계자용)" }[S.tab] || "응급의료기관 종별 현황";
   document.querySelectorAll("#tabs a").forEach(a => a.getAttribute("href") === "#" + S.tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   draw();
 }
@@ -528,6 +610,12 @@ function route() {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const tog = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+  if (b.id === "login") { $("loginform").hidden = false; $("login").hidden = true; $("pw").focus(); return; }
+  if (b.dataset.gdcat) { G.cats = tog(G.cats, b.dataset.gdcat); return drawGuideline(); }
+  if (b.dataset.gdstate) { G.states = tog(G.states, b.dataset.gdstate); return drawGuideline(); }
+  if (b.dataset.gdsg) { G.sg = G.sg === b.dataset.gdsg ? "" : b.dataset.gdsg; $("gdsg").value = G.sg; return drawGuideline(); }
+  if (b.id === "gdreset") { Object.assign(G, { sg: "", cats: [], states: [] }); $("gdsg").value = ""; return drawGuideline(); }
+  if (b.id === "x-guideline") return saveGuideline();
   if (b.dataset.rvcat) R.cats = tog(R.cats, b.dataset.rvcat);
   else if (b.dataset.rvstate) R.states = tog(R.states, b.dataset.rvstate);
   else if (b.dataset.rvsg) { R.sg = R.sg === b.dataset.rvsg ? "" : b.dataset.rvsg; $("rvsg").value = R.sg; }
@@ -579,6 +667,9 @@ if (RC) { document.querySelector('#tabs a[href="#review"]').hidden = false;
   $("rvsg").addEventListener("change", e => { R.sg = e.target.value; drawReview(); });
   $("rvtype").addEventListener("change", e => { R.type = e.target.value; drawReview(); });
   $("rvwhen").addEventListener("change", e => { R.when = e.target.value; drawReview(); }); }
+$("loginform").addEventListener("submit", e => { e.preventDefault(); $("loginmsg").textContent = "확인 중…"; login($("pw").value); });
+if (window.PRIVATE_ENC && window.crypto && crypto.subtle) { $("login").hidden = false;
+  let saved = ""; try { saved = sessionStorage.getItem("egen-grade-pw") || ""; } catch (e) {} if (saved) login(saved, true); }
 window.addEventListener("hashchange", route);
 
 D.rows.forEach(r => { r._names = [r.name, ...r.names].map(norm); r._key = norm([r.name, ...r.names, r.addr].join("")); });
