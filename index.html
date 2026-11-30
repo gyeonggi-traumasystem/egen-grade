@@ -435,9 +435,28 @@ function drawSummary() {
 }
 
 /* ── 병원 검색 ── */
+// 완전한 병원 이름(…병원·의원 등으로 끝남)으로 찾을 때의 규칙.
+// 이름이 똑같으면 2, 이름 끝이 같고 그 앞이 비었거나 법인·재단·대학·지역 이름으로 끝나면 1(예: '윌스기념병원' ↔ '…토마스의료재단윌스기념병원',
+// '우리병원' ↔ '포천우리병원'), 그 밖은 0(예: '강병원' ↔ '한강병원', '수원병원' ↔ '동수원병원').
+const FULLNAME = /(병원|의원|의료원|센터|보건소|보건지소)$/;
+const REGION = new Set(D.rows.flatMap(r => [r.sido.slice(0, 2), r.sgg.replace(/(시|군|구)$/, ""), ((r.addr.split(" ")[2] || "").match(/^(.+)구$/) || [])[1] || ""]).filter(v => v.length >= 2));
+const edgeOK = rem => rem === "" || /(재단|법인|학원|공단|대|의료원|병원|회)$/.test(rem) || [...REGION].some(st => rem.endsWith(st));
+function nameMatch(r, q) {
+  let best = 0;
+  for (const n of r._names) {
+    if (n === q) return 2;
+    if (n.endsWith(q) && edgeOK(n.slice(0, -q.length))) best = 1;
+    else if (n.length >= 4 && q.endsWith(n) && edgeOK(q.slice(0, -n.length))) best = 1;
+  }
+  return best;
+}
+// 이 규칙으로 맞는 기관이 전국에 하나라도 있을 때만 규칙을 쓴다. 하나도 없으면(예: '한강병원' → 메디필드한강병원) 포함 검색으로 돌아간다.
+let _strict = ["", false];
+const isStrict = q => _strict[0] === q ? _strict[1] : (_strict = [q, FULLNAME.test(q) && D.rows.some(r => nameMatch(r, q) > 0)])[1];
+const hit = (r, q) => isStrict(q) ? nameMatch(r, q) > 0 : r._key.includes(q);   // 일부만 치면(예: '성빈') 포함 검색
 function filtered() { const q = loose(S.q);
   const yi = yearIdx(S.year);
-  return scope().filter(r => S.gr.includes(r.g[yi]) && (!S.sgg || r.sgg === S.sgg) && (!q || r._key.includes(q))); }
+  return scope().filter(r => S.gr.includes(r.g[yi]) && (!S.sgg || r.sgg === S.sgg) && (!q || hit(r, q))); }
 function drawSearch() {
   const rs = filtered(), yi = yearIdx(S.year), temp = D.years[yi] !== S.year;
   $("listtitle").textContent = `병원 검색 · ${where()} ${rs.length}곳`;
@@ -445,9 +464,9 @@ function drawSearch() {
   $("sgsel").value = S.sgg; $("sgsel").parentElement.hidden = !S.sido;
   $("grchips").innerHTML = GSX.map(g => `<button class="chip" type="button" data-gr="${g}" aria-pressed="${S.gr.includes(g)}"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]} <b>${scope().filter(r => r.g[yi] === g).length}</b></button>`).join("");
   $("yearnote").textContent = `${S.year}년 자료 분석에는 ${D.snapshot[yi]} 기준 종별을 씁니다.` + (temp ? " 12월 기준 파일이 아직 없어 가장 최근 시점을 임시로 보여 줍니다." : "");
-  const qq = loose(S.q), out = S.sido && qq.length >= 2 ? D.rows.filter(r => r.sido !== S.sido && r._names.some(n => n.includes(qq))) : [];
+  const qq = loose(S.q), out = S.sido && qq.length >= 2 ? D.rows.filter(r => r.sido !== S.sido && (isStrict(qq) ? nameMatch(r, qq) > 0 : r._names.some(n => n.includes(qq)))) : [];
   $("qhint").hidden = !out.length;
-  $("qhint").innerHTML = out.length ? `<b>다른 지역에도 '${esc(S.q.trim())}'이(가) 들어간 기관이 ${out.length}곳 있습니다.</b> ${out.slice(0, 5).map(r => esc(`${r.name}(${r.sido} ${r.sgg})`)).join(", ")}${out.length > 5 ? " 등" : ""}. 이름이 같아도 다른 병원일 수 있으니 주소를 확인하세요. 전체를 보려면 위 지역을 '전국'으로 바꾸세요.` : "";
+  $("qhint").innerHTML = out.length ? `<b>다른 지역에 '${esc(S.q.trim())}' 이름의 기관이 ${out.length}곳 있습니다.</b> ${out.slice(0, 5).map(r => esc(`${r.name}(${r.sido} ${r.sgg})`)).join(", ")}${out.length > 5 ? " 등" : ""}. 이름이 같아도 다른 병원일 수 있으니 주소를 확인하세요. 전체를 보려면 위 지역을 '전국'으로 바꾸세요.` : "";
   $("list").innerHTML = `<thead><tr><th>기관</th><th>주소</th><th>${stripHead()}</th><th>종별 구분</th></tr></thead><tbody>` +
     (rs.length ? rs.slice(0, S.limit).map(r => `<tr><td>${nameCell(r, false)}</td>
         <td style="min-width:200px">${esc(r.addr)}</td><td>${strip(r, [yi])}</td><td>${badge(r.g[yi])}</td></tr>`).join("")
@@ -460,7 +479,8 @@ function lookup(text) {
   const q = loose(text); if (!q) return null;
   const here = r => !S.sido || r.sido === S.sido, place = S.sido || "전국";
   const exact = D.rows.filter(r => r._names.includes(q));
-  const part = q.length >= 3 ? D.rows.filter(r => !r._names.includes(q) && r._names.some(n => n.includes(q) || q.includes(n))) : [];
+  const part = q.length < 3 ? [] : isStrict(q) ? D.rows.filter(r => nameMatch(r, q) === 1)
+    : D.rows.filter(r => !r._names.includes(q) && r._names.some(n => n.includes(q) || q.includes(n)));
   const exIn = exact.filter(here), exOut = exact.filter(r => !here(r)), paIn = part.filter(here), paOut = part.filter(r => !here(r));
   const res = (status, pick, hits, warn) => ({ text, status, pick, hits, warn });
   if (exIn.length === 1) return res("찾음", exIn[0], exIn, exOut.length ? `다른 지역에도 같은 이름 ${exOut.length}곳 있음` : "");
