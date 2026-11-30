@@ -136,6 +136,7 @@ tr.on td { background: var(--soft-blue); }
 .rv select.need { background: #fff3cd; border-color: var(--yellow); font-weight: 600; }
 .rv select.done { background: #e6f4ea; border-color: var(--green); }
 .rv td { vertical-align: top; }
+.rv input.memo { display: block; margin-top: 4px; width: 150px; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
 .kind { display: inline-block; border-radius: 4px; padding: 1px 8px; font-size: 12.5px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
 .kind.add { color: var(--up); } .kind.del { color: var(--down); } .kind.chg { color: var(--blue); }
 .guide { margin: 0; padding-left: 18px; color: #3c4454; display: flex; flex-direction: column; gap: 6px; }
@@ -154,6 +155,7 @@ footer p { margin: 0; }
     <form id="loginform" hidden><input type="password" id="pw" placeholder="비밀번호" aria-label="관계자 비밀번호" autocomplete="current-password">
       <button class="btn" type="submit">확인</button></form>
     <span class="note" id="loginmsg"></span>
+    <button class="ghost" id="logout" type="button" hidden>로그아웃</button>
   </div>
 </div>
 <nav class="gnb"><div class="in" id="tabs">
@@ -194,6 +196,7 @@ footer p { margin: 0; }
       <div class="rowhead"><h2 id="listtitle">병원 검색</h2><button class="ghost" id="x-list" type="button">엑셀로 받기</button></div>
       <div class="controls">
         <input type="search" id="q" placeholder="병원명·옛 이름·주소로 찾기" aria-label="병원 찾기">
+        <label>시군구 <select id="sgsel"></select></label>
         <label>분석 연도 <select id="year"></select></label>
         <button class="ghost" id="reset" type="button">조건 지우기</button>
       </div>
@@ -295,6 +298,8 @@ footer p { margin: 0; }
         <li>시점 사이 같은 기관은 이름과 지역으로 잇고, 이름이 바뀐 곳은 주소가 같을 때 이었습니다. 그렇게 이은 기관은 이름 아래에 근거를 적었습니다.</li>
         <li>지역 이름은 지금 이름으로 맞췄습니다(강원특별자치도, 전북특별자치도, 전남광주통합특별시).</li>
         <li>권역외상센터 17곳은 지정 연도를 따지지 않고 모든 시점에 권역외상센터로 표시합니다.</li>
+        <li>자원 변경 검토 탭: 행정구역은 행정안전부 법정동코드(시행일 포함), 119안전센터와 구급차는 소방청 공개 자료(해마다 한 번 갱신), 닥터헬기 인계점은 경기도 인계점 현황(분기 자료)을 시점끼리 비교한 것입니다. 소방헬기 인계점은 추가 예정입니다.</li>
+        <li id="src2"></li>
       </ul>
     </section>
   </div>
@@ -341,9 +346,11 @@ footer p { margin: 0; }
         <span class="note">구분</span><div class="chips" id="gdcats"></div>
       </div>
       <div class="controls"><span class="note">제안</span><div class="chips" id="gdstates"></div>
+        <span class="note">내 결정</span><div class="chips" id="gddecs"></div>
         <button class="ghost" id="gdreset" type="button">조건 지우기</button></div>
       <div class="scroll"><table class="rv" id="gdlist"></table></div>
-      <p class="note">엑셀은 작년과 같은 열(구분·명칭·핫라인·주소·좌표·사전연락 필요 여부·비고·변경 사항)로 시군마다 시트 하나씩 나옵니다. '변경 사항' 열에 올해 제안이 들어가고, '참고'(응급의료시설)는 넣지 않습니다.</p>
+      <p class="note">제안마다 '내 결정'을 고르면 엑셀에 반영됩니다. '반영'은 변경 사항 열에 그대로 적히고, '반영 안 함'은 빠지며, '미정'은 [확인 전]을 붙여 적습니다. '참고'(응급의료시설)는 '반영'으로 정한 것만 들어갑니다. 결정과 메모는 이 브라우저에만 저장됩니다.</p>
+      <p class="note">엑셀은 작년과 같은 열(구분·명칭·핫라인·주소·좌표·사전연락 필요 여부·비고·변경 사항)로 시군마다 시트 하나씩 나옵니다.</p>
     </section>
   </div>
 </main>
@@ -373,6 +380,7 @@ const mid = g => g < 0 ? NONE_LONG : LONG[g];
 const badge = g => `<span class="badge ${cls(g)}">${g < 0 ? NONE : LONG[g]}</span>`;
 const ko = (p, q) => p.localeCompare(q, "ko");
 const norm = s => String(s).replace(/[\s()（）·.,\-]/g, "").toLowerCase();
+const loose = s => norm(String(s).replace(/의료법인|학교법인|재단법인|\(의\)|\(재\)|\(학\)|의과대학부속|의과대학/g, "")).replace(/대학교/g, "대").replace(/고려대/g, "고대");   // 약칭도 걸리게
 const kindOf = (x, y) => x === y ? "same" : x < 0 ? "new" : y < 0 ? "out" : y < x ? "up" : "down";
 const tagCls = k => k === "up" || k === "new" ? "up" : k === "same" ? "same" : "down";
 const D = window.EGEN_DATA, N = D.years.length, LAST = N - 1;
@@ -426,12 +434,14 @@ function drawSummary() {
 }
 
 /* ── 병원 검색 ── */
-function filtered() { const q = norm(S.q);
+function filtered() { const q = loose(S.q);
   const yi = yearIdx(S.year);
   return scope().filter(r => S.gr.includes(r.g[yi]) && (!S.sgg || r.sgg === S.sgg) && (!q || r._key.includes(q))); }
 function drawSearch() {
   const rs = filtered(), yi = yearIdx(S.year), temp = D.years[yi] !== S.year;
   $("listtitle").textContent = `병원 검색 · ${where()} ${rs.length}곳`;
+  $("sgsel").innerHTML = `<option value="">전체</option>` + [...new Set(scope().map(r => r.sgg))].sort(ko).map(v => `<option>${esc(v)}</option>`).join("");
+  $("sgsel").value = S.sgg; $("sgsel").parentElement.hidden = !S.sido;
   $("grchips").innerHTML = GSX.map(g => `<button class="chip" type="button" data-gr="${g}" aria-pressed="${S.gr.includes(g)}"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]} <b>${scope().filter(r => r.g[yi] === g).length}</b></button>`).join("");
   $("yearnote").textContent = `${S.year}년 자료 분석에는 ${D.snapshot[yi]} 기준 종별을 씁니다.` + (temp ? " 12월 기준 파일이 아직 없어 가장 최근 시점을 임시로 보여 줍니다." : "");
   $("list").innerHTML = `<thead><tr><th>기관</th><th>주소</th><th>${stripHead()}</th><th>종별 구분</th></tr></thead><tbody>` +
@@ -441,12 +451,13 @@ function drawSearch() {
   $("more").innerHTML = rs.length > S.limit ? `${S.limit}곳까지 표시했습니다. <button class="ghost" type="button" id="showall">나머지 ${rs.length - S.limit}곳 더 보기</button>` : "";
 }
 function lookup(text) {                               // 병원명 하나 → {status, hits}
-  const q = norm(text); if (!q) return null;
+  const q = loose(text); if (!q) return null;
   let hits = D.rows.filter(r => r._names.includes(q));
   if (!hits.length && q.length >= 3) hits = D.rows.filter(r => r._names.some(n => n.includes(q) || q.includes(n)));
   if (hits.length > 1 && S.sido) { const near = hits.filter(r => r.sido === S.sido); if (near.length) hits = near; }
   return { text, hits, status: hits.length === 1 ? "찾음" : hits.length ? `같은 이름 ${hits.length}곳` : "E-gen에 없음" };
 }
+const runBatch = () => $("names").value.split(/\r?\n/).filter(l => !/^(병원명|기관명|의료기관명|의료기관|명칭|이름)$/.test(l.trim())).map(lookup).filter(Boolean);
 function drawBatch() {
   const yi = yearIdx(S.year), b = S.batch;
   $("batchnote").textContent = b.length ? `${b.length}건 중 찾음 ${b.filter(x => x.hits.length === 1).length}, 같은 이름 여러 곳 ${b.filter(x => x.hits.length > 1).length}, 없음 ${b.filter(x => !x.hits.length).length}` : "";
@@ -458,9 +469,10 @@ function drawBatch() {
 }
 
 /* ── 변경 목록 ── */
-function chEvents() { return events().filter(e => (!S.chp || e.i === +S.chp) && (!S.cht || e.k === S.cht)); }
+const chIn = e => !S.chp || (S.chp[0] === "y" ? D.years[e.i].startsWith(S.chp.slice(1)) : e.i === +S.chp);   // "y2026" = 그 해 전체
+function chEvents() { return events().filter(e => chIn(e) && (!S.cht || e.k === S.cht)); }
 function drawChanges() {
-  const all = events().filter(e => !S.chp || e.i === +S.chp), ev = chEvents();
+  const all = events().filter(chIn), ev = chEvents();
   $("chtitle").textContent = `변경 목록 · ${where()} ${ev.length}건`;
   $("chchips").innerHTML = ["up", "down", "new", "out"].map(k => `<button class="chip" type="button" data-cht="${k}" aria-pressed="${S.cht === k}">${KIND[k]} <b>${all.filter(e => e.k === k).length}</b></button>`).join("");
   $("chtable").innerHTML = eventHead + `<tbody>${ev.length ? ev.map(eventRow).join("") : empty(5, "이 조건에 맞는 변경이 없습니다.")}</tbody>`;
@@ -544,13 +556,14 @@ function drawReview() {
         <td><div class="hname">${esc(it.name)}</div><div class="sub">${esc(it.note)}</div><div class="sub">근거: ${esc(it.src)}</div></td>
         <td><span class="kind ${kc[it.type] || "chg"}">${esc(it.type)}</span></td><td>${esc(it.before) || "–"}</td><td>${esc(it.after) || "–"}</td>
         <td>${esc(it.when)}</td>
-        <td><select data-rvid="${esc(it.id)}" class="${st === "반영 필요" ? "need" : st === "반영 완료" ? "done" : ""}" aria-label="지침 검토 상태">${RV_STATES.map(v => `<option${v === st ? " selected" : ""}>${v}</option>`).join("")}</select></td></tr>`;
+        <td><select data-rvid="${esc(it.id)}" class="${st === "반영 필요" ? "need" : st === "반영 완료" ? "done" : ""}" aria-label="지침 검토 상태">${RV_STATES.map(v => `<option${v === st ? " selected" : ""}>${v}</option>`).join("")}</select>
+          <input class="memo" data-rvmemo="${esc(it.id)}" value="${esc(rvSaved[it.id + "#memo"] || "")}" placeholder="메모" aria-label="메모"></td></tr>`;
     }).join("") : empty(8, "이 조건에 맞는 변경이 없습니다.")) + `</tbody>`;
 }
 
 /* ── 지침 대조 (관계자용) ── */
 let PV = null;                                         // 비밀번호로 푼 자료
-const G = { sg: "", cats: [], states: [] }, GD_STATES = ["변경", "추가 검토", "삭제 검토", "참고", "유지"];
+const G = { sg: "", cats: [], states: [], decs: [] }, GD_STATES = ["변경", "추가 검토", "삭제 검토", "참고", "유지"];
 const GD_KIND = { 변경: "chg", "추가 검토": "add", "삭제 검토": "del", 참고: "ref", 유지: "keep" };
 const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 async function unlock(pw) {
@@ -562,34 +575,44 @@ async function login(pw, quiet) {
   try { PV = await unlock(pw); } catch (e) { if (!quiet) $("loginmsg").textContent = "비밀번호가 맞지 않습니다."; return; }
   try { sessionStorage.setItem("egen-grade-pw", pw); } catch (e) {}
   TABS.push("guideline"); document.querySelector('#tabs a[href="#guideline"]').hidden = false;
-  $("login").hidden = true; $("loginform").hidden = true; $("loginmsg").textContent = "관계자 화면 열림";
+  $("login").hidden = true; $("loginform").hidden = true; $("loginmsg").textContent = "관계자 화면 열림"; $("logout").hidden = false;
   $("gdsg").innerHTML = `<option value="">전체</option>` + PV.sigun.map(v => `<option>${v}</option>`).join("");
   $("gdsg").addEventListener("change", e => { G.sg = e.target.value; drawGuideline(); });
   route();
 }
-const gdPass = (r, skip) => (!G.sg || r.sigun === G.sg) && (skip === "cat" || !G.cats.length || G.cats.includes(r.cat)) && (skip === "state" || !G.states.length || G.states.includes(r.status));
+const GD_KEY = "egen-grade-guideline", GD_DEC = ["미정", "반영", "반영 안 함"];
+let gdSaved = {}; try { gdSaved = JSON.parse(localStorage.getItem(GD_KEY) || "{}"); } catch (e) {}
+const gdId = r => [r.sigun, r.cat, r.name, r.status].join("|");
+const gdDec = r => (gdSaved[gdId(r)] || {}).d || "미정", gdMemo = r => (gdSaved[gdId(r)] || {}).m || "";
+const gdPass = (r, skip) => (skip === "dec" || !G.decs.length || (r.status !== "유지" && G.decs.includes(gdDec(r)))) && (!G.sg || r.sigun === G.sg) && (skip === "cat" || !G.cats.length || G.cats.includes(r.cat)) && (skip === "state" || !G.states.length || G.states.includes(r.status));
 function drawGuideline() {
   const all = PV.rows, rs = all.filter(r => gdPass(r)), cats = [...new Set(all.map(r => r.cat))];
   $("gdsrc").textContent = `지침 원본: ${PV.files.join(", ")} · 응급의료기관: E-gen ${PV.asof.hosp} · 119안전센터: 소방청 ${PV.asof.center} · 헬기인계점: 현황 ${PV.asof.pad}(연락처는 ${PV.asof.pad_tel}) · 만든 날 ${PV.made}`;
   $("gdcats").innerHTML = cats.map(c => `<button class="chip" type="button" data-gdcat="${c}" aria-pressed="${G.cats.includes(c)}">${c} <b>${all.filter(r => r.cat === c && gdPass(r, "cat")).length}</b></button>`).join("");
   $("gdstates").innerHTML = GD_STATES.map(st => `<button class="chip" type="button" data-gdstate="${st}" aria-pressed="${G.states.includes(st)}">${st} <b>${all.filter(r => r.status === st && gdPass(r, "state")).length}</b></button>`).join("");
+  $("gddecs").innerHTML = GD_DEC.map(d => `<button class="chip" type="button" data-gddec="${d}" aria-pressed="${G.decs.includes(d)}">${d} <b>${all.filter(r => r.status !== "유지" && gdDec(r) === d && gdPass(r, "dec")).length}</b></button>`).join("");
   const act = ["변경", "추가 검토", "삭제 검토"];
-  $("gdarea").innerHTML = `<thead><tr><th>시군</th>${act.map(a => `<th class="num">${a}</th>`).join("")}<th class="num">참고</th><th class="num">지침 행 수</th></tr></thead><tbody>` +
+  $("gdarea").innerHTML = `<thead><tr><th>시군</th>${act.map(a => `<th class="num">${a}</th>`).join("")}<th class="num">참고</th><th class="num">결정 안 한 제안</th><th class="num">지침 행 수</th></tr></thead><tbody>` +
     PV.sigun.map(sg => { const its = all.filter(r => r.sigun === sg);
       return `<tr class="${G.sg === sg ? "on" : ""}"><td><button type="button" class="link" data-gdsg="${sg}">${sg}</button></td>
         ${act.map(a => `<td class="num">${its.filter(r => r.status === a).length || "·"}</td>`).join("")}
-        <td class="num">${its.filter(r => r.status === "참고").length || "·"}</td><td class="num">${its.filter(r => !["추가 검토", "참고"].includes(r.status)).length}</td></tr>`; }).join("") + `</tbody>`;
+        <td class="num">${its.filter(r => r.status === "참고").length || "·"}</td><td class="num">${its.filter(r => act.includes(r.status) && gdDec(r) === "미정").length || "·"}</td><td class="num">${its.filter(r => !["추가 검토", "참고"].includes(r.status)).length}</td></tr>`; }).join("") + `</tbody>`;
   $("gdtitle").textContent = `지침 표 · ${G.sg || "경기도 전체"} ${rs.length}행`;
-  $("gdlist").innerHTML = `<thead><tr><th>시군</th><th>구분</th><th>명칭</th><th>핫라인</th><th>주소·좌표</th><th>올해 제안</th><th>작년 변경</th></tr></thead><tbody>` +
+  $("gdlist").innerHTML = `<thead><tr><th>시군</th><th>구분</th><th>명칭</th><th>핫라인</th><th>주소·좌표</th><th>올해 제안</th><th>내 결정</th><th>작년 변경</th></tr></thead><tbody>` +
     (rs.length ? rs.slice(0, 600).map(r => `<tr><td style="white-space:nowrap">${esc(r.sigun)}</td><td>${esc(r.cat)}</td>
         <td><div class="hname">${esc(r.name)}</div>${r.pre || r.note ? `<div class="sub">${esc([r.pre, r.note].filter(Boolean).join(" · "))}</div>` : ""}</td>
         <td>${esc(r.hotline)}</td><td>${esc(r.addr)}${r.coord ? `<div class="sub">${esc(r.coord)}</div>` : ""}</td>
         <td><span class="kind ${GD_KIND[r.status]}">${r.status}</span>${r.propose ? `<div>${esc(r.propose)}</div>` : ""}${r.ref ? `<div class="sub">${esc(r.ref)}</div>` : ""}</td>
-        <td class="sub">${esc(r.last)}</td></tr>`).join("") : empty(7, "이 조건에 맞는 행이 없습니다.")) + `</tbody>`;
+        <td>${r.status === "유지" ? "" : `<select data-gdid="${esc(gdId(r))}" class="${gdDec(r) === "반영" ? "done" : gdDec(r) === "미정" ? "need" : ""}" aria-label="반영 여부">${GD_DEC.map(d => `<option${d === gdDec(r) ? " selected" : ""}>${d}</option>`).join("")}</select>
+          <input class="memo" data-gdmemo="${esc(gdId(r))}" value="${esc(gdMemo(r))}" placeholder="메모(엑셀에 함께 적힘)" aria-label="메모">`}</td>
+        <td class="sub">${esc(r.last)}</td></tr>`).join("") : empty(8, "이 조건에 맞는 행이 없습니다.")) + `</tbody>`;
 }
 function saveGuideline() {
-  const mark = r => r.status === "유지" ? "" : r.status + (r.propose ? ": " + r.propose : "");
-  const sheet = sg => [PV.cols].concat(PV.rows.filter(r => r.sigun === sg && r.status !== "참고").map(r => [r.cat, r.name, r.hotline, r.addr, r.coord, r.pre, r.note, mark(r)]));
+  // 결정 반영: '반영 안 함'이면 변경·삭제 제안은 지우고(행은 그대로) 추가 제안 행은 뺀다. '참고'는 '반영'으로 정한 것만 넣는다. '미정'은 [확인 전] 표시.
+  const word = { 변경: "변경", "추가 검토": "추가", "삭제 검토": "삭제", 참고: "추가" };
+  const keep = r => r.status === "유지" || (["추가 검토", "참고"].includes(r.status) ? gdDec(r) === "반영" || (r.status === "추가 검토" && gdDec(r) === "미정") : true);
+  const mark = r => r.status === "유지" || gdDec(r) === "반영 안 함" ? "" : (gdDec(r) === "미정" ? "[확인 전] " : "") + word[r.status] + (r.propose ? ": " + r.propose : "") + (gdMemo(r) ? " / " + gdMemo(r) : "");
+  const sheet = sg => [PV.cols].concat(PV.rows.filter(r => r.sigun === sg && keep(r)).map(r => [r.cat, r.name, r.hotline, r.addr, r.coord, r.pre, r.note, mark(r)]));
   if (!window.XLSX) return saveXlsx("이송지침_보완정보_제안", [["시군", ...PV.cols]].concat(PV.sigun.flatMap(sg => sheet(sg).slice(1).map(r => [sg, ...r]))));
   const wb = XLSX.utils.book_new();
   PV.sigun.forEach(sg => { const ws = XLSX.utils.aoa_to_sheet([["업데이트 정보"], [], ...sheet(sg)]); ws["!cols"] = [14, 34, 22, 40, 26, 14, 24, 50].map(w => ({ wch: w })); XLSX.utils.book_append_sheet(wb, ws, sg); });
@@ -610,18 +633,20 @@ function route() {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const tog = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+  if (b.id === "logout") { try { sessionStorage.removeItem("egen-grade-pw"); } catch (e) {} location.hash = "summary"; location.reload(); return; }
   if (b.id === "login") { $("loginform").hidden = false; $("login").hidden = true; $("pw").focus(); return; }
   if (b.dataset.gdcat) { G.cats = tog(G.cats, b.dataset.gdcat); return drawGuideline(); }
   if (b.dataset.gdstate) { G.states = tog(G.states, b.dataset.gdstate); return drawGuideline(); }
+  if (b.dataset.gddec) { G.decs = tog(G.decs, b.dataset.gddec); return drawGuideline(); }
   if (b.dataset.gdsg) { G.sg = G.sg === b.dataset.gdsg ? "" : b.dataset.gdsg; $("gdsg").value = G.sg; return drawGuideline(); }
-  if (b.id === "gdreset") { Object.assign(G, { sg: "", cats: [], states: [] }); $("gdsg").value = ""; return drawGuideline(); }
+  if (b.id === "gdreset") { Object.assign(G, { sg: "", cats: [], states: [], decs: [] }); $("gdsg").value = ""; return drawGuideline(); }
   if (b.id === "x-guideline") return saveGuideline();
   if (b.dataset.rvcat) R.cats = tog(R.cats, b.dataset.rvcat);
   else if (b.dataset.rvstate) R.states = tog(R.states, b.dataset.rvstate);
   else if (b.dataset.rvsg) { R.sg = R.sg === b.dataset.rvsg ? "" : b.dataset.rvsg; $("rvsg").value = R.sg; }
   else if (b.id === "rvreset") { Object.assign(R, { cats: [], sg: "", type: "", when: "", states: [] }); ["rvsg", "rvtype", "rvwhen"].forEach(id => $(id).value = ""); }
   else if (b.id === "x-review") return saveXlsx("경기도_자원변경_지침검토",
-    [["구분", "시군", "대상", "변경", "변경 전", "변경 후", "시점", "지침 검토", "근거", "비고"]].concat(rvFiltered().map(it => [it.cat, it.sigun, it.name, it.type, it.before, it.after, it.when, rvState(it), it.src, it.note])));
+    [["구분", "시군", "대상", "변경", "변경 전", "변경 후", "시점", "지침 검토", "메모", "근거", "비고"]].concat(rvFiltered().map(it => [it.cat, it.sigun, it.name, it.type, it.before, it.after, it.when, rvState(it), rvSaved[it.id + "#memo"] || "", it.src, it.note])));
   else if (b.dataset.type) { S.type = b.dataset.type; S.cell = null; }
   else if (b.dataset.cell) { const c = b.dataset.cell.split(",").map(Number); S.cell = S.cell && S.cell[0] === c[0] && S.cell[1] === c[1] ? null : c; }
   else if (b.dataset.gr) { const g = +b.dataset.gr; S.gr = S.gr.includes(g) ? S.gr.filter(v => v !== g) : [...S.gr, g]; }
@@ -630,10 +655,10 @@ document.addEventListener("click", e => {
   else if (b.dataset.area) { if (S.sido) { S.sgg = b.dataset.area; location.hash = "search"; return; } S.sido = b.dataset.area; $("sido").value = S.sido; }
   else if (b.id === "reset") { S.sgg = ""; S.q = ""; $("q").value = ""; S.gr = [0, 1, 2, 3, 4]; }
   else if (b.id === "showall") S.limit = 1e9;
-  else if (b.id === "run") S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean);
+  else if (b.id === "run") S.batch = runBatch();
   else if (b.id === "x-list") return saveXlsx(`응급의료기관_종별_${where().replace(/\s/g, "_")}_${S.year}`,
     [["기관명", "시도", "시군구", "주소", "기관분류", "종별 구분"]].concat(filtered().map(r => [r.name, r.sido, r.sgg, r.addr, r.type, full(r.g[yearIdx(S.year)])])));
-  else if (b.id === "x-batch") { if (!S.batch.length) S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean); drawBatch();
+  else if (b.id === "x-batch") { if (!S.batch.length) S.batch = runBatch(); drawBatch();
     return saveXlsx(`병원_종별_조회결과_${S.year}`, [["입력한 이름", "결과", "기관명(E-gen)", "시도", "시군구", "주소", "종별 구분"]].concat(S.batch.map(x => {
       const r = x.hits.length === 1 ? x.hits[0] : null, yi = yearIdx(S.year);
       return r ? [x.text, x.status, r.name, r.sido, r.sgg, r.addr, full(r.g[yi])]
@@ -647,6 +672,7 @@ document.addEventListener("click", e => {
 $("q").addEventListener("input", e => { S.q = e.target.value; drawSearch(); });
 $("sido").addEventListener("change", e => { S.sido = e.target.value; S.sgg = ""; S.cell = null; draw(); });
 $("year").addEventListener("change", e => { S.year = e.target.value; draw(); });
+$("sgsel").addEventListener("change", e => { S.sgg = e.target.value; drawSearch(); });
 $("chperiod").addEventListener("change", e => { S.chp = e.target.value; drawChanges(); });
 $("ar").addEventListener("change", e => { S.ar = +e.target.value; drawRegion(); });
 ["ya", "yb"].forEach(id => $(id).addEventListener("change", () => { S.a = +$("ya").value; S.b = +$("yb").value; S.cell = null; drawFlow(); }));
@@ -657,10 +683,14 @@ $("file").addEventListener("change", async e => {
     lines = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }).map(r => r[0]); }
   else lines = (await f.text()).split(/\r?\n/).map(l => l.split(/[,\t]/)[0].replace(/^"|"$/g, ""));
   $("names").value = lines.filter(v => v != null && String(v).trim()).join("\n"); e.target.value = "";
-  S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean); drawBatch();
+  S.batch = runBatch(); drawBatch();
 });
-document.addEventListener("change", e => { const id = e.target.dataset.rvid; if (!id) return;
-  rvSaved[id] = e.target.value; try { localStorage.setItem(RV_KEY, JSON.stringify(rvSaved)); } catch (err) {} drawReview(); });
+const store = (key, obj) => { try { localStorage.setItem(key, JSON.stringify(obj)); } catch (err) {} };
+document.addEventListener("change", e => { const d = e.target.dataset;
+  if (d.rvid) { rvSaved[d.rvid] = e.target.value; store(RV_KEY, rvSaved); drawReview(); }
+  else if (d.rvmemo) { rvSaved[d.rvmemo + "#memo"] = e.target.value; store(RV_KEY, rvSaved); }
+  else if (d.gdid) { (gdSaved[d.gdid] ||= {}).d = e.target.value; store(GD_KEY, gdSaved); drawGuideline(); }
+  else if (d.gdmemo) { (gdSaved[d.gdmemo] ||= {}).m = e.target.value; store(GD_KEY, gdSaved); } });
 if (RC) { document.querySelector('#tabs a[href="#review"]').hidden = false;
   $("rvsg").innerHTML = `<option value="">전체</option>` + [...new Set(rvItems().map(it => it.sigun))].sort(ko).map(v => `<option>${esc(v)}</option>`).join("");
   $("rvwhen").innerHTML = `<option value="">전체</option>` + [...new Set(rvItems().map(it => it.when))].map(v => `<option>${esc(v)}</option>`).join("");
@@ -672,10 +702,10 @@ if (window.PRIVATE_ENC && window.crypto && crypto.subtle) { $("login").hidden = 
   let saved = ""; try { saved = sessionStorage.getItem("egen-grade-pw") || ""; } catch (e) {} if (saved) login(saved, true); }
 window.addEventListener("hashchange", route);
 
-D.rows.forEach(r => { r._names = [r.name, ...r.names].map(norm); r._key = norm([r.name, ...r.names, r.addr].join("")); });
+D.rows.forEach(r => { r._names = [r.name, ...r.names].map(loose); r._key = loose([r.name, ...r.names, r.addr].join("")); });
 const popt = D.years.map((y, i) => `<option value="${i}">${y}</option>`).join("");
 $("ya").innerHTML = popt; $("yb").innerHTML = popt; $("ar").innerHTML = popt; $("ya").value = S.a; $("yb").value = S.b; $("ar").value = S.ar;
-$("chperiod").innerHTML = `<option value="">전체 기간</option>` + D.years.slice(1).map((y, i) => `<option value="${i + 1}">${D.years[i]} → ${y}</option>`).reverse().join("");
+$("chperiod").innerHTML = `<option value="">전체 기간</option>` + [...new Set(D.years.slice(1).map(y => y.slice(0, 4)))].reverse().map(y => `<option value="y${y}">${y}년 전체</option>`).join("") + D.years.slice(1).map((y, i) => `<option value="${i + 1}">${D.years[i]} → ${y}</option>`).reverse().join("");
 S.year = YEARS.at(-1); $("year").innerHTML = YEARS.map(y => `<option>${y}</option>`).join(""); $("year").value = S.year;
 $("sido").innerHTML = `<option value="">전국</option>` + [...new Set(D.rows.map(r => r.sido))].sort(ko).map(s => `<option>${esc(s)}</option>`).join("");
 $("sido").value = S.sido;
@@ -683,6 +713,7 @@ $("legend").innerHTML = LONG.map((n, i) => `<span><i class="sw c${i}"></i>${n}</
 $("asof").textContent = `자료 기준 ${D.snapshot[LAST]}`;
 $("trauma").innerHTML = D.rows.filter(r => r.g.includes(0)).map(r => `<li>${esc(r.name)} <span class="sub">${esc(r.sido)}</span></li>`).join("");
 $("src").textContent = `E-gen 공지 파일과 공공데이터포털 API, ${D.snapshot[0]}~${D.snapshot[LAST]} ${N}개 시점, 전국 ${D.rows.length}개 기관.`;
+if (RC) $("src2").textContent = `자원 변경 자료 기준: 닥터헬기 인계점 ${RC.helipad.at(-1).label}, 119안전센터 ${RC.fire.centers_asof}, 구급차 ${RC.fire.amb_asof}, 만든 날 ${RC.made}.`;
 route();
 </script>
 </body>
