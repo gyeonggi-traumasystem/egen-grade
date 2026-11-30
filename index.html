@@ -25,13 +25,13 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--fo
 .top img { height: 44px; width: auto; display: block; }
 .top span { color: var(--muted); font-size: 13px; text-align: right; }
 .gnb { background: var(--blue); }
-.gnb .in { display: grid; grid-template-columns: repeat(6, 1fr); padding: 0 20px; }
+.gnb .in { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 0 20px; }
 .gnb a { color: #fff; text-decoration: none; text-align: center; padding: 14px 6px; font-size: 16px; font-weight: 600;
   border-left: 1px solid rgba(255,255,255,.18); border-bottom: 3px solid transparent; }
 .gnb a:last-child { border-right: 1px solid rgba(255,255,255,.18); }
 .gnb a:hover { background: var(--blue-deep); }
 .gnb a[aria-current="page"] { background: #fff; color: var(--blue); border-bottom-color: var(--green); }
-@media (max-width: 760px) { .gnb .in { grid-template-columns: repeat(3, 1fr); } .gnb a { font-size: 14px; padding: 10px 4px; } .top img { height: 34px; } }
+@media (max-width: 760px) { .gnb .in { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } .gnb a { font-size: 14px; padding: 10px 4px; } .top img { height: 34px; } }
 main { padding-block: 32px 64px; }
 .pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px;
   border-bottom: 1px solid #000; padding-bottom: 10px; margin-bottom: 26px; }
@@ -128,6 +128,12 @@ tr.on td { background: var(--soft-blue); }
 .tag { font-size: 13px; font-weight: 500; white-space: nowrap; }
 .tag.up { color: var(--up); } .tag.down { color: var(--down); } .tag.same { color: #999; }
 .rowhead { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.rv select { padding: 4px 6px; font-size: 13.5px; }
+.rv select.need { background: #fff3cd; border-color: var(--yellow); font-weight: 600; }
+.rv select.done { background: #e6f4ea; border-color: var(--green); }
+.rv td { vertical-align: top; }
+.kind { display: inline-block; border-radius: 4px; padding: 1px 8px; font-size: 12.5px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
+.kind.add { color: var(--up); } .kind.del { color: var(--down); } .kind.chg { color: var(--blue); }
 .guide { margin: 0; padding-left: 18px; color: #3c4454; display: flex; flex-direction: column; gap: 6px; }
 .cols { columns: 3 220px; margin: 0; padding-left: 18px; color: #3c4454; }
 footer { background: var(--soft); border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 13px; }
@@ -142,7 +148,7 @@ footer p { margin: 0; }
 </div>
 <nav class="gnb"><div class="in" id="tabs">
   <a href="#summary">요약</a><a href="#search">병원 검색</a><a href="#changes">변경 목록</a>
-  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a>
+  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a><a href="#review" hidden>자원 변경 검토</a>
 </div></nav>
 
 <main class="in">
@@ -282,6 +288,32 @@ footer p { margin: 0; }
       </ul>
     </section>
   </div>
+  <!-- 자원 변경 검토 (output/changes.js 가 있을 때만 보임 — 내부 검토용, 공개 배포본에는 없음) -->
+  <div class="tab" id="t-review" hidden>
+    <div>
+      <div class="banner"><p><em>경기도 지역별 맞춤형 이송지침</em>을 고칠 때 확인할 자원 변경을 한곳에 모았습니다. 변경마다 <em>지침 반영 여부</em>를 표시해 두고, 반영이 필요한 것만 골라 볼 수 있습니다.</p></div>
+      <div class="bannerbody"><p class="note" id="rvsrc"></p></div>
+    </div>
+    <section>
+      <h2>시군별 변경 건수</h2>
+      <p class="note">시군을 누르면 아래 목록이 그 시군으로 좁혀집니다.</p>
+      <div class="scroll"><table id="rvarea"></table></div>
+    </section>
+    <section>
+      <div class="rowhead"><h2 id="rvtitle">변경 목록</h2><button class="ghost" id="x-review" type="button">엑셀로 받기</button></div>
+      <div class="controls"><span class="note">구분</span><div class="chips" id="rvcats"></div></div>
+      <p class="note">'자료 없음'인 구분은 자동으로 비교할 공식 자료가 아직 없습니다. <b>hospital_grade_site/changes_manual.csv</b>에 한 줄씩 적으면 이 목록에 함께 나옵니다. 닥터헬기 인계점의 '변경'은 이름만 달라진 것으로 보이는 곳이라 같은 곳인지 확인이 필요합니다.</p>
+      <div class="controls">
+        <label>시군 <select id="rvsg"></select></label>
+        <label>변경 <select id="rvtype"><option value="">전체</option><option>추가</option><option>폐지</option><option>변경</option></select></label>
+        <label>시점 <select id="rvwhen"></select></label>
+        <span class="note">지침 검토</span><div class="chips" id="rvstates"></div>
+        <button class="ghost" id="rvreset" type="button">조건 지우기</button>
+      </div>
+      <div class="scroll"><table class="rv" id="rvlist"></table></div>
+      <p class="note">'지침 검토' 표시는 이 컴퓨터의 이 브라우저에만 저장됩니다. 다른 사람과 나누려면 엑셀로 받아 전달하세요.</p>
+    </section>
+  </div>
 </main>
 
 <footer><div class="in">
@@ -290,6 +322,7 @@ footer p { margin: 0; }
 </div></footer>
 
 <script src="output/data.js"></script>
+<script src="output/changes.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
 const SHORT = ["외상", "권역", "센터", "기관", "시설"], NONE = "미등재";
@@ -297,7 +330,8 @@ const LONG = ["권역외상센터", "권역응급의료센터", "지역응급의
 const NONE_LONG = "응급의료기관/응급실 아닌 의료기관";
 const GS = [0, 1, 2, 3, 4], GSX = [0, 1, 2, 3, 4, -1];
 const KIND = { up: "▲ 승급", down: "▼ 강등", new: "＋ 신규 지정", out: "－ 지정 해제", same: "변동 없음" };
-const TABS = ["summary", "search", "changes", "flow", "region", "guide"];
+const RC = window.RESOURCE_CHANGES;                   // 내부 검토용 자료(없으면 탭을 숨김)
+const TABS = ["summary", "search", "changes", "flow", "region", "guide"].concat(RC ? ["review"] : []);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cls = g => g < 0 ? "cx" : "c" + g;
@@ -440,18 +474,67 @@ function drawRegion() {
     line(S.sido || "전국", rows, false) + areas.map(a => line(a, rows.filter(r => r[key] === a), true)).join("") + `</tbody>`;
 }
 
-const DRAW = { summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
+/* ── 자원 변경 검토 ── */
+const RV_STATES = ["미검토", "반영 필요", "반영 완료", "해당 없음"], RV_KEY = "egen-grade-review";
+const R = { cats: [], sg: "", type: "", when: "", states: [] };
+let rvSaved = {}; try { rvSaved = JSON.parse(localStorage.getItem(RV_KEY) || "{}"); } catch (e) {}
+const rvState = it => rvSaved[it.id] || "미검토";
+function rvItems() {                                  // 자동·직접 입력 자료 + E-gen 종별 변경(경기도)
+  if (rvItems.cache) return rvItems.cache;
+  const ev = [];
+  for (let i = LAST; i >= 1; i--) D.rows.forEach(r => { const x = r.g[i - 1], y = r.g[i]; if (r.sido === "경기도" && x !== y) { const k = kindOf(x, y);
+    ev.push({ cat: "응급의료기관 종별", sigun: r.sgg, name: r.name, type: k === "new" ? "추가" : k === "out" ? "폐지" : "변경",
+      before: x < 0 ? "" : LONG[x], after: y < 0 ? "" : LONG[y], when: `${D.years[i - 1]} → ${D.years[i]}`, src: "E-gen", note: KIND[k].slice(2) + " · " + r.addr }); } });
+  const all = RC.items.concat(ev);
+  all.forEach(it => it.id = [it.cat, it.sigun, it.name, it.when, it.type].join("|"));
+  return rvItems.cache = all;
+}
+const rvPass = (it, skip) => (skip === "cat" || !R.cats.length || R.cats.includes(it.cat)) && (!R.sg || it.sigun === R.sg) &&
+  (!R.type || it.type === R.type) && (!R.when || it.when === R.when) && (skip === "state" || !R.states.length || R.states.includes(rvState(it)));
+const rvFiltered = () => rvItems().filter(it => rvPass(it));
+function drawReview() {
+  const all = rvItems(), rs = rvFiltered(), kc = { 추가: "add", 폐지: "del", 변경: "chg" };
+  $("rvsrc").textContent = `닥터헬기 인계점: ${RC.helipad.map(h => `${h.label} ${h.n}곳`).join(" → ")} 비교 · 응급의료기관 종별: E-gen ${D.snapshot[0]}~${D.snapshot[LAST]} · 행정구역: E-gen 주소 표기 · 자료 만든 날 ${RC.made}`;
+  $("rvcats").innerHTML = RC.cats.map(c => { const n = all.filter(it => it.cat === c && rvPass(it, "cat")).length;
+    return `<button class="chip" type="button" data-rvcat="${c}" aria-pressed="${R.cats.includes(c)}">${c} <b>${all.some(it => it.cat === c) ? n : "자료 없음"}</b></button>`; }).join("");
+  $("rvstates").innerHTML = RV_STATES.map(st => `<button class="chip" type="button" data-rvstate="${st}" aria-pressed="${R.states.includes(st)}">${st} <b>${all.filter(it => rvState(it) === st && rvPass(it, "state")).length}</b></button>`).join("");
+  const sgs = [...new Set(all.map(it => it.sigun))].sort(ko), cats = RC.cats.filter(c => all.some(it => it.cat === c));
+  $("rvarea").innerHTML = `<thead><tr><th>시군</th>${cats.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">합계</th><th class="num">반영 필요</th><th class="num">미검토</th></tr></thead><tbody>` +
+    sgs.map(sg => { const its = all.filter(it => it.sigun === sg);
+      return `<tr class="${R.sg === sg ? "on" : ""}"><td><button type="button" class="link" data-rvsg="${esc(sg)}">${esc(sg)}</button></td>
+        ${cats.map(c => `<td class="num">${its.filter(it => it.cat === c).length || "·"}</td>`).join("")}<td class="num"><b>${its.length}</b></td>
+        <td class="num">${its.filter(it => rvState(it) === "반영 필요").length || "·"}</td><td class="num">${its.filter(it => rvState(it) === "미검토").length || "·"}</td></tr>`; }).join("") + `</tbody>`;
+  $("rvtitle").textContent = `변경 목록 · ${R.sg || "경기도"} ${rs.length}건`;
+  $("rvlist").innerHTML = `<thead><tr><th>구분</th><th>시군</th><th>대상</th><th>변경</th><th>변경 전</th><th>변경 후</th><th>시점</th><th>지침 검토</th></tr></thead><tbody>` +
+    (rs.length ? rs.map(it => { const st = rvState(it);
+      return `<tr><td>${esc(it.cat)}</td><td style="white-space:nowrap">${esc(it.sigun)}</td>
+        <td><div class="hname">${esc(it.name)}</div><div class="sub">${esc(it.note)}</div><div class="sub">근거: ${esc(it.src)}</div></td>
+        <td><span class="kind ${kc[it.type] || "chg"}">${esc(it.type)}</span></td><td>${esc(it.before) || "–"}</td><td>${esc(it.after) || "–"}</td>
+        <td>${esc(it.when)}</td>
+        <td><select data-rvid="${esc(it.id)}" class="${st === "반영 필요" ? "need" : st === "반영 완료" ? "done" : ""}" aria-label="지침 검토 상태">${RV_STATES.map(v => `<option${v === st ? " selected" : ""}>${v}</option>`).join("")}</select></td></tr>`;
+    }).join("") : empty(8, "이 조건에 맞는 변경이 없습니다.")) + `</tbody>`;
+}
+
+const DRAW = { review: drawReview, summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
 function draw() { DRAW[S.tab](); }
 function route() {
   S.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "summary";
   TABS.forEach(t => $("t-" + t).hidden = t !== S.tab);
+  $("sido").parentElement.hidden = S.tab === "review"; $("title").textContent = S.tab === "review" ? "경기도 응급의료자원 변경 검토" : "응급의료기관 종별 현황";
   document.querySelectorAll("#tabs a").forEach(a => a.getAttribute("href") === "#" + S.tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   draw();
 }
 
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.type) { S.type = b.dataset.type; S.cell = null; }
+  const tog = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+  if (b.dataset.rvcat) R.cats = tog(R.cats, b.dataset.rvcat);
+  else if (b.dataset.rvstate) R.states = tog(R.states, b.dataset.rvstate);
+  else if (b.dataset.rvsg) { R.sg = R.sg === b.dataset.rvsg ? "" : b.dataset.rvsg; $("rvsg").value = R.sg; }
+  else if (b.id === "rvreset") { Object.assign(R, { cats: [], sg: "", type: "", when: "", states: [] }); ["rvsg", "rvtype", "rvwhen"].forEach(id => $(id).value = ""); }
+  else if (b.id === "x-review") return saveXlsx("경기도_자원변경_지침검토",
+    [["구분", "시군", "대상", "변경", "변경 전", "변경 후", "시점", "지침 검토", "근거", "비고"]].concat(rvFiltered().map(it => [it.cat, it.sigun, it.name, it.type, it.before, it.after, it.when, rvState(it), it.src, it.note])));
+  else if (b.dataset.type) { S.type = b.dataset.type; S.cell = null; }
   else if (b.dataset.cell) { const c = b.dataset.cell.split(",").map(Number); S.cell = S.cell && S.cell[0] === c[0] && S.cell[1] === c[1] ? null : c; }
   else if (b.dataset.gr) { const g = +b.dataset.gr; S.gr = S.gr.includes(g) ? S.gr.filter(v => v !== g) : [...S.gr, g]; }
   else if (b.dataset.tile) { S.gr = [+b.dataset.tile]; S.year = YEARS.at(-1); $("year").value = S.year; S.sgg = ""; S.q = ""; $("q").value = ""; location.hash = "search"; return; }
@@ -488,6 +571,14 @@ $("file").addEventListener("change", async e => {
   $("names").value = lines.filter(v => v != null && String(v).trim()).join("\n"); e.target.value = "";
   S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean); drawBatch();
 });
+document.addEventListener("change", e => { const id = e.target.dataset.rvid; if (!id) return;
+  rvSaved[id] = e.target.value; try { localStorage.setItem(RV_KEY, JSON.stringify(rvSaved)); } catch (err) {} drawReview(); });
+if (RC) { document.querySelector('#tabs a[href="#review"]').hidden = false;
+  $("rvsg").innerHTML = `<option value="">전체</option>` + [...new Set(rvItems().map(it => it.sigun))].sort(ko).map(v => `<option>${esc(v)}</option>`).join("");
+  $("rvwhen").innerHTML = `<option value="">전체</option>` + [...new Set(rvItems().map(it => it.when))].map(v => `<option>${esc(v)}</option>`).join("");
+  $("rvsg").addEventListener("change", e => { R.sg = e.target.value; drawReview(); });
+  $("rvtype").addEventListener("change", e => { R.type = e.target.value; drawReview(); });
+  $("rvwhen").addEventListener("change", e => { R.when = e.target.value; drawReview(); }); }
 window.addEventListener("hashchange", route);
 
 D.rows.forEach(r => { r._names = [r.name, ...r.names].map(norm); r._key = norm([r.name, ...r.names, r.addr].join("")); });
