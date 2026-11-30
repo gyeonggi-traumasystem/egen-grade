@@ -320,8 +320,8 @@ const yearIdx = y => { const i = D.years.indexOf(y); return i >= 0 ? i : D.years
 const strip = (r, marks = []) => `<span class="strip">${r.g.map((g, i) => `<span class="${cls(g)}${marks.includes(i) ? " cmp" : ""}"
   title="${D.years[i]} ${mid(g)}">${g < 0 ? "–" : SHORT[g]}</span>`).join("")}</span>`;
 const stripHead = () => `<span class="strip-head">${D.years.map(y => `<span>${y.slice(2)}</span>`).join("")}</span>`;
-const nameCell = r => { const extra = [r.names.length ? "옛 이름: " + r.names.join(", ") : "", r.link.join(" · ")].filter(Boolean).join(" | ");
-  return `<div class="hname">${esc(r.name)}</div><div class="sub">${esc([r.type, r.addr].filter(Boolean).join(" · "))}</div>${extra ? `<div class="sub">${esc(extra)}</div>` : ""}`; };
+const nameCell = (r, addr = true) => { const extra = [r.names.length ? "옛 이름: " + r.names.join(", ") : "", r.link.join(" · ")].filter(Boolean).join(" | ");
+  return `<div class="hname">${esc(r.name)}</div><div class="sub">${esc([r.type, addr ? r.addr : ""].filter(Boolean).join(" · "))}</div>${extra ? `<div class="sub">${esc(extra)}</div>` : ""}`; };
 const empty = (n, msg) => `<tr><td colspan="${n}" class="sub" style="padding:20px 10px">${msg}</td></tr>`;
 
 function saveXlsx(name, rows) {                       // rows = 머리글 포함 2차원 배열
@@ -330,7 +330,6 @@ function saveXlsx(name, rows) {                       // rows = 머리글 포함
   const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name + ".csv"; a.click();
 }
-const gradeCols = r => r.g.map(full);
 
 /* ── 요약 ── */
 function events() {                                   // 이웃한 시점 사이의 변경 전부(최신순)
@@ -368,9 +367,9 @@ function drawSearch() {
   $("listtitle").textContent = `병원 검색 · ${where()} ${rs.length}곳`;
   $("grchips").innerHTML = GSX.map(g => `<button class="chip" type="button" data-gr="${g}" aria-pressed="${S.gr.includes(g)}"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]} <b>${scope().filter(r => r.g[yi] === g).length}</b></button>`).join("");
   $("yearnote").textContent = `${S.year}년 자료 분석에는 ${D.snapshot[yi]} 기준 종별을 씁니다.` + (temp ? " 12월 기준 파일이 아직 없어 가장 최근 시점을 임시로 보여 줍니다." : "");
-  $("list").innerHTML = `<thead><tr><th>기관</th><th>지역</th><th>${stripHead()}</th><th>${S.year}년 분석 종별</th></tr></thead><tbody>` +
-    (rs.length ? rs.slice(0, S.limit).map(r => `<tr><td>${nameCell(r)}</td>
-        <td style="white-space:nowrap">${esc(r.sido)}<div class="sub">${esc(r.sgg)}</div></td><td>${strip(r, [yi])}</td><td>${badge(r.g[yi])}</td></tr>`).join("")
+  $("list").innerHTML = `<thead><tr><th>기관</th><th>주소</th><th>${stripHead()}</th><th>종별 구분</th></tr></thead><tbody>` +
+    (rs.length ? rs.slice(0, S.limit).map(r => `<tr><td>${nameCell(r, false)}</td>
+        <td style="min-width:200px">${esc(r.addr)}</td><td>${strip(r, [yi])}</td><td>${badge(r.g[yi])}</td></tr>`).join("")
       : empty(4, "이 조건에 맞는 기관이 E-gen 자료에 없습니다. 위에서 종별을 더 고르거나 지역을 전국으로 바꿔도 없으면 두 파일에 없는 병원이므로 <b>응급의료기관/응급실 아닌 의료기관</b>으로 분류합니다. 이름 표기가 다를 수 있으니 이름 일부로도 찾아보세요.")) + `</tbody>`;
   $("more").innerHTML = rs.length > S.limit ? `${S.limit}곳까지 표시했습니다. <button class="ghost" type="button" id="showall">나머지 ${rs.length - S.limit}곳 더 보기</button>` : "";
 }
@@ -384,7 +383,7 @@ function lookup(text) {                               // 병원명 하나 → {s
 function drawBatch() {
   const yi = yearIdx(S.year), b = S.batch;
   $("batchnote").textContent = b.length ? `${b.length}건 중 찾음 ${b.filter(x => x.hits.length === 1).length}, 같은 이름 여러 곳 ${b.filter(x => x.hits.length > 1).length}, 없음 ${b.filter(x => !x.hits.length).length}` : "";
-  $("batch").innerHTML = !b.length ? "" : `<thead><tr><th>입력한 이름</th><th>결과</th><th>기관(E-gen)</th><th>지역</th><th>${S.year}년 분석 종별</th></tr></thead><tbody>` +
+  $("batch").innerHTML = !b.length ? "" : `<thead><tr><th>입력한 이름</th><th>결과</th><th>기관(E-gen)</th><th>지역</th><th>종별 구분</th></tr></thead><tbody>` +
     b.map(x => { const r = x.hits.length === 1 ? x.hits[0] : null;
       return `<tr><td>${esc(x.text)}</td><td><span class="tag ${r ? "up" : x.hits.length ? "down" : "same"}">${x.status}</span></td>
         <td>${r ? nameCell(r) : x.hits.length ? `<div class="sub">${x.hits.slice(0, 6).map(h => esc(`${h.name}(${h.sido} ${h.sgg})`)).join(", ")}</div>` : `<div class="sub">두 파일에 없음. 이름 표기를 확인하세요.</div>`}</td>
@@ -461,14 +460,14 @@ document.addEventListener("click", e => {
   else if (b.id === "reset") { S.sgg = ""; S.q = ""; $("q").value = ""; S.gr = [0, 1, 2, 3, 4]; }
   else if (b.id === "showall") S.limit = 1e9;
   else if (b.id === "run") S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean);
-  else if (b.id === "x-list") return saveXlsx("응급의료기관_종별_" + where().replace(/\s/g, "_"),
-    [["기관명", "시도", "시군구", "주소", "기관분류", `${S.year}년 분석 종별`, ...D.years]].concat(filtered().map(r => [r.name, r.sido, r.sgg, r.addr, r.type, full(r.g[yearIdx(S.year)]), ...gradeCols(r)])));
+  else if (b.id === "x-list") return saveXlsx(`응급의료기관_종별_${where().replace(/\s/g, "_")}_${S.year}`,
+    [["기관명", "시도", "시군구", "주소", "기관분류", "종별 구분"]].concat(filtered().map(r => [r.name, r.sido, r.sgg, r.addr, r.type, full(r.g[yearIdx(S.year)])])));
   else if (b.id === "x-batch") { if (!S.batch.length) S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean); drawBatch();
-    return saveXlsx("병원_종별_조회결과", [["입력한 이름", "결과", "기관명(E-gen)", "시도", "시군구", "주소", `${S.year}년 분석 종별`, ...D.years]].concat(S.batch.map(x => {
+    return saveXlsx(`병원_종별_조회결과_${S.year}`, [["입력한 이름", "결과", "기관명(E-gen)", "시도", "시군구", "주소", "종별 구분"]].concat(S.batch.map(x => {
       const r = x.hits.length === 1 ? x.hits[0] : null, yi = yearIdx(S.year);
-      return r ? [x.text, x.status, r.name, r.sido, r.sgg, r.addr, full(r.g[yi]), ...gradeCols(r)]
-        : x.hits.length ? [x.text, x.status, x.hits.map(h => `${h.name}(${h.sido} ${h.sgg})`).join(", "), "", "", "", "", ...D.years.map(() => "")]
-        : [x.text, x.status + " (이름 확인 필요)", "", "", "", "", NONE_LONG, ...D.years.map(() => NONE_LONG)]; }))); }
+      return r ? [x.text, x.status, r.name, r.sido, r.sgg, r.addr, full(r.g[yi])]
+        : x.hits.length ? [x.text, x.status, x.hits.map(h => `${h.name}(${h.sido} ${h.sgg})`).join(", "), "", "", "", ""]
+        : [x.text, x.status + " (이름 확인 필요)", "", "", "", "", NONE_LONG]; }))); }
   else if (b.id === "x-changes") return saveXlsx("응급의료기관_종별_변경목록",
     [["기준 시점", "비교 시점", "기관명", "시도", "시군구", "전 종별", "후 종별", "유형"]].concat(chEvents().map(e => [D.years[e.i - 1], D.years[e.i], e.r.name, e.r.sido, e.r.sgg, full(e.x), full(e.y), KIND[e.k].slice(2)])));
   else return;
