@@ -65,7 +65,10 @@ td.num, th.num { text-align: right; }
 
 .tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.tile { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  background: #fff; color: var(--fg); text-align: left; }
+.tile:hover { border-color: var(--blue); background: var(--soft-blue); }
+.chip .sw { align-self: center; }
 .tile .k { font-size: 13px; color: #3c4454; display: flex; align-items: center; gap: 6px; }
 .tile .v { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .tile .d { font-size: 12.5px; color: var(--muted); }
@@ -156,6 +159,7 @@ footer p { margin: 0; }
     </div>
     <section>
       <h2 id="nowtitle">지금 현황</h2>
+      <p class="note">칸을 누르면 그 종별의 기관 목록으로 넘어가고, 거기서 엑셀로 받을 수 있습니다.</p>
       <div class="tiles" id="tiles"></div>
     </section>
     <section>
@@ -177,6 +181,7 @@ footer p { margin: 0; }
         <label>분석 연도 <select id="year"></select></label>
         <button class="ghost" id="reset" type="button">조건 지우기</button>
       </div>
+      <div class="controls"><span class="note">종별 고르기</span><div class="chips" id="grchips"></div></div>
       <p class="note" id="yearnote"></p>
       <div class="scroll"><table id="list"></table></div>
       <p class="note" id="more"></p>
@@ -305,7 +310,7 @@ const kindOf = (x, y) => x === y ? "same" : x < 0 ? "new" : y < 0 ? "out" : y < 
 const tagCls = k => k === "up" || k === "new" ? "up" : k === "same" ? "same" : "down";
 const D = window.EGEN_DATA, N = D.years.length, LAST = N - 1;
 const S = { tab: "summary", a: LAST - 1, b: LAST, ar: LAST, type: "changed", cell: null, sido: "경기도", sgg: "", q: "",
-            limit: 150, year: "", chp: "", cht: "", batch: [] };
+            limit: 150, year: "", chp: "", cht: "", batch: [], gr: [0, 1, 2, 3, 4] };   // gr = 병원 검색에서 보여 줄 종별
 
 const scope = () => S.sido ? D.rows.filter(r => r.sido === S.sido) : D.rows;
 const where = () => [S.sido || "전국", S.sgg].filter(Boolean).join(" ");
@@ -342,8 +347,8 @@ function drawSummary() {
   const rows = scope();
   $("nowtitle").textContent = `지금 현황 · ${where()} (${D.snapshot[LAST]} 기준)`;
   $("tiles").innerHTML = GSX.map(g => { const n = rows.filter(r => r.g[LAST] === g).length, d = n - rows.filter(r => r.g[LAST - 1] === g).length;
-    return `<div class="tile"><div class="k"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]}</div><div class="v">${n}</div>
-      <div class="d ${d > 0 ? "up" : d < 0 ? "down" : ""}">${D.years[LAST - 1]} 대비 ${d > 0 ? "+" + d : d < 0 ? d : "변동 없음"}</div></div>`; }).join("");
+    return `<button type="button" class="tile" data-tile="${g}" title="이 종별 목록 보기"><div class="k"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]}</div><div class="v">${n}</div>
+      <div class="d ${d > 0 ? "up" : d < 0 ? "down" : ""}">${D.years[LAST - 1]} 대비 ${d > 0 ? "+" + d : d < 0 ? d : "변동 없음"}</div></button>`; }).join("");
   const max = Math.max(1, ...D.years.map((_, y) => rows.filter(r => r.g[y] >= 0).length));
   $("trend").innerHTML = D.years.map((yr, y) => { const n = GS.map(g => rows.filter(r => r.g[y] === g).length), tot = n.reduce((p, c) => p + c);
     return `<div class="yr">${yr}<small>${D.snapshot[y]}</small></div>
@@ -356,15 +361,17 @@ function drawSummary() {
 
 /* ── 병원 검색 ── */
 function filtered() { const q = norm(S.q);
-  return scope().filter(r => (!S.sgg || r.sgg === S.sgg) && (!q || r._key.includes(q))); }
+  const yi = yearIdx(S.year);
+  return scope().filter(r => S.gr.includes(r.g[yi]) && (!S.sgg || r.sgg === S.sgg) && (!q || r._key.includes(q))); }
 function drawSearch() {
   const rs = filtered(), yi = yearIdx(S.year), temp = D.years[yi] !== S.year;
   $("listtitle").textContent = `병원 검색 · ${where()} ${rs.length}곳`;
+  $("grchips").innerHTML = GSX.map(g => `<button class="chip" type="button" data-gr="${g}" aria-pressed="${S.gr.includes(g)}"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]} <b>${scope().filter(r => r.g[yi] === g).length}</b></button>`).join("");
   $("yearnote").textContent = `${S.year}년 자료 분석에는 ${D.snapshot[yi]} 기준 종별을 씁니다.` + (temp ? " 12월 기준 파일이 아직 없어 가장 최근 시점을 임시로 보여 줍니다." : "");
   $("list").innerHTML = `<thead><tr><th>기관</th><th>지역</th><th>${stripHead()}</th><th>${S.year}년 분석 종별</th></tr></thead><tbody>` +
     (rs.length ? rs.slice(0, S.limit).map(r => `<tr><td>${nameCell(r)}</td>
         <td style="white-space:nowrap">${esc(r.sido)}<div class="sub">${esc(r.sgg)}</div></td><td>${strip(r, [yi])}</td><td>${badge(r.g[yi])}</td></tr>`).join("")
-      : empty(4, "이 조건에 맞는 기관이 E-gen 자료에 없습니다. 지역을 전국으로 바꿔도 없으면 두 파일에 없는 병원이므로 <b>응급의료기관/응급실 아닌 의료기관</b>으로 분류합니다. 이름 표기가 다를 수 있으니 이름 일부로도 찾아보세요.")) + `</tbody>`;
+      : empty(4, "이 조건에 맞는 기관이 E-gen 자료에 없습니다. 위에서 종별을 더 고르거나 지역을 전국으로 바꿔도 없으면 두 파일에 없는 병원이므로 <b>응급의료기관/응급실 아닌 의료기관</b>으로 분류합니다. 이름 표기가 다를 수 있으니 이름 일부로도 찾아보세요.")) + `</tbody>`;
   $("more").innerHTML = rs.length > S.limit ? `${S.limit}곳까지 표시했습니다. <button class="ghost" type="button" id="showall">나머지 ${rs.length - S.limit}곳 더 보기</button>` : "";
 }
 function lookup(text) {                               // 병원명 하나 → {status, hits}
@@ -447,9 +454,11 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.type) { S.type = b.dataset.type; S.cell = null; }
   else if (b.dataset.cell) { const c = b.dataset.cell.split(",").map(Number); S.cell = S.cell && S.cell[0] === c[0] && S.cell[1] === c[1] ? null : c; }
+  else if (b.dataset.gr) { const g = +b.dataset.gr; S.gr = S.gr.includes(g) ? S.gr.filter(v => v !== g) : [...S.gr, g]; }
+  else if (b.dataset.tile) { S.gr = [+b.dataset.tile]; S.year = YEARS.at(-1); $("year").value = S.year; S.sgg = ""; S.q = ""; $("q").value = ""; location.hash = "search"; return; }
   else if (b.dataset.cht) S.cht = S.cht === b.dataset.cht ? "" : b.dataset.cht;
   else if (b.dataset.area) { if (S.sido) { S.sgg = b.dataset.area; location.hash = "search"; return; } S.sido = b.dataset.area; $("sido").value = S.sido; }
-  else if (b.id === "reset") { S.sgg = ""; S.q = ""; $("q").value = ""; }
+  else if (b.id === "reset") { S.sgg = ""; S.q = ""; $("q").value = ""; S.gr = [0, 1, 2, 3, 4]; }
   else if (b.id === "showall") S.limit = 1e9;
   else if (b.id === "run") S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean);
   else if (b.id === "x-list") return saveXlsx("응급의료기관_종별_" + where().replace(/\s/g, "_"),
