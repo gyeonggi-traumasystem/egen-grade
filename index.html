@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>응급의료기관 종별 현황 | 경기도 외상체계지원단</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 틀: 로고 머리글 → 파란 탭 띠(지원단 홈페이지 메뉴 띠 모양) → 제목+지역 선택 → 탭 내용 → 바닥글. 색은 경기도 파랑·초록. */
+:root {
+  color-scheme: light;
+  --blue: #004098; --blue-deep: #00306f; --green: #209838; --sky: #3aa8e6; --yellow: #ffc000;
+  --bg: #ffffff; --soft: #f6f8fb; --soft-blue: #eef4fb; --fg: #1d2330; --muted: #5f6877;
+  --line: #d5dbe5; --line-soft: #e8ecf2;
+  /* 종별 색: 외상·권역응급·지역센터·지역기관·응급의료시설·미등재 */
+  --g0: #0b55b5; --g1: #3aa8e6; --g2: #1f9d3a; --g3: #e5a800; --g4: #8d7fd6; --gx: #e9edf2;
+  --g0-fg: #ffffff; --g1-fg: #062a40; --g2-fg: #ffffff; --g3-fg: #2e2000; --g4-fg: #160f3a; --gx-fg: #7a8291;
+  --up: #17753f; --down: #c23b3b;
+  --font: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.55; word-break: keep-all; }
+.in { max-width: 1160px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 16px; }
+.top img { height: 44px; width: auto; display: block; }
+.top span { color: var(--muted); font-size: 13px; text-align: right; }
+.gnb { background: var(--blue); }
+.gnb .in { display: grid; grid-template-columns: repeat(6, 1fr); padding: 0 20px; }
+.gnb a { color: #fff; text-decoration: none; text-align: center; padding: 14px 6px; font-size: 16px; font-weight: 600;
+  border-left: 1px solid rgba(255,255,255,.18); border-bottom: 3px solid transparent; }
+.gnb a:last-child { border-right: 1px solid rgba(255,255,255,.18); }
+.gnb a:hover { background: var(--blue-deep); }
+.gnb a[aria-current="page"] { background: #fff; color: var(--blue); border-bottom-color: var(--green); }
+@media (max-width: 760px) { .gnb .in { grid-template-columns: repeat(3, 1fr); } .gnb a { font-size: 14px; padding: 10px 4px; } .top img { height: 34px; } }
+main { padding-block: 32px 64px; }
+.pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px;
+  border-bottom: 1px solid #000; padding-bottom: 10px; margin-bottom: 26px; }
+h1 { font-size: 27px; font-weight: 600; margin: 0; letter-spacing: -0.5px; }
+.pagehead label { font-weight: 600; display: inline-flex; align-items: center; gap: 10px; }
+.tab { display: flex; flex-direction: column; gap: 36px; }
+[hidden] { display: none !important; }
+section { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+h2 { font-size: 20px; font-weight: 600; margin: 0; letter-spacing: -0.3px; display: flex; align-items: center; gap: 10px; }
+h2::before { content: ""; width: 5px; height: 20px; background: var(--green); border-radius: 2px; flex: none; }
+.note { color: var(--muted); font-size: 13px; margin: 0; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px; min-width: 0; }
+.banner { background: var(--blue); color: #fff; border-radius: 22px 22px 0 0; padding: 18px 24px; }
+.banner p { margin: 0; max-width: 85ch; }
+.banner em { font-style: normal; font-weight: 600; color: var(--yellow); }
+.bannerbody { background: var(--soft); padding: 16px 24px; margin-top: -14px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+thead th { font-weight: 600; color: var(--blue); font-size: 13.5px; white-space: nowrap; background: var(--soft-blue);
+  border-top: 2px solid var(--blue); border-bottom: 1px solid var(--line); }
+td.num, th.num { text-align: right; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: #3c4454; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; flex: none; }
+.c0 { background: var(--g0); color: var(--g0-fg); } .c1 { background: var(--g1); color: var(--g1-fg); }
+.c2 { background: var(--g2); color: var(--g2-fg); } .c3 { background: var(--g3); color: var(--g3-fg); }
+.c4 { background: var(--g4); color: var(--g4-fg); } .cx { background: var(--gx); color: var(--gx-fg); }
+.badge { display: inline-block; border-radius: 4px; padding: 2px 9px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile .k { font-size: 13px; color: #3c4454; display: flex; align-items: center; gap: 6px; }
+.tile .v { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile .d { font-size: 12.5px; color: var(--muted); }
+.tile .d.up { color: var(--up); } .tile .d.down { color: var(--down); }
+
+.trend { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 14px; align-items: center; }
+.trend .yr { font-weight: 600; white-space: nowrap; }
+.trend .yr small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.bar { display: flex; gap: 2px; height: 28px; min-width: 0; }
+.bar div { display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;
+  font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; border-radius: 3px; }
+.bar.mini { height: 14px; min-width: 120px; } .bar.mini div { font-size: 0; }
+.trend .tot { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+select, input[type="search"], textarea { font: inherit; color: var(--fg); background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+input[type="search"] { min-width: 0; flex: 1 1 240px; border-radius: 20px; padding-left: 16px; background: #f1f3f6; border-color: #f1f3f6; }
+textarea { width: 100%; min-height: 150px; resize: vertical; line-height: 1.5; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); background: #fff; color: var(--fg); border-radius: 20px; padding: 6px 16px;
+  display: inline-flex; gap: 8px; align-items: baseline; }
+.chip b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.chip:hover { background: var(--soft-blue); }
+.chip[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.chip .up { color: var(--up); } .chip .down { color: var(--down); }
+.chip[aria-pressed="true"] span { color: #fff; }
+.btn { border: 1px solid var(--blue); background: var(--blue); color: #fff; border-radius: 20px; padding: 7px 20px; font-weight: 600; }
+.btn:hover { background: var(--blue-deep); }
+.ghost { border: 1px solid var(--blue); background: #fff; color: var(--blue); border-radius: 20px; padding: 6px 18px; font-weight: 500; }
+.ghost:hover { background: var(--blue); color: #fff; }
+.matrix thead th { text-align: center; }
+.matrix th.rowh { text-align: left; color: var(--fg); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.matrix td { text-align: center; padding: 4px; }
+.matrix button { width: 100%; min-width: 44px; padding: 8px 4px; border: 1px solid transparent; border-radius: 5px;
+  background: transparent; color: var(--fg); font-variant-numeric: tabular-nums; }
+.matrix button.same { color: #8a909b; }
+.matrix button.move { background: var(--soft-blue); color: var(--blue); font-weight: 700; }
+.matrix button:hover { border-color: var(--blue); }
+.matrix button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.matrix .zero { color: #cfd4dc; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } h1 { font-size: 22px; } }
+
+.link { border: 0; background: none; color: var(--blue); padding: 0; text-align: left; font-weight: 500; }
+.link:hover { text-decoration: underline; }
+tr.on td { background: var(--soft-blue); }
+.strip { display: inline-flex; gap: 2px; }
+.strip span { width: 40px; height: 26px; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; }
+.strip span.cmp { box-shadow: 0 0 0 2px var(--fg); }
+.strip-head { display: inline-flex; gap: 2px; }
+.strip-head span { width: 40px; text-align: center; font-size: 12px; }
+.hname { font-weight: 600; }
+.sub { color: var(--muted); font-size: 12.5px; }
+.tag { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.tag.up { color: var(--up); } .tag.down { color: var(--down); } .tag.same { color: #999; }
+.rowhead { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.guide { margin: 0; padding-left: 18px; color: #3c4454; display: flex; flex-direction: column; gap: 6px; }
+.cols { columns: 3 220px; margin: 0; padding-left: 18px; color: #3c4454; }
+footer { background: var(--soft); border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 13px; }
+footer .in { padding-block: 24px; display: flex; flex-direction: column; gap: 4px; }
+footer p { margin: 0; }
+</style>
+</head>
+<body>
+<div class="in top">
+  <img src="logo.png" alt="경기도 외상체계지원단">
+  <span id="asof"></span>
+</div>
+<nav class="gnb"><div class="in" id="tabs">
+  <a href="#summary">요약</a><a href="#search">병원 검색</a><a href="#changes">변경 목록</a>
+  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a>
+</div></nav>
+
+<main class="in">
+  <div class="pagehead">
+    <h1 id="title">응급의료기관 종별 현황</h1>
+    <label>지역 <select id="sido"></select></label>
+  </div>
+
+  <!-- 요약 -->
+  <div class="tab" id="t-summary">
+    <div>
+      <div class="banner"><p>응급의료포털(E-gen)의 응급의료기관 지정 현황을 <em>기관 단위로 이어 붙여</em>, 어느 병원이 <em>어떤 종별인지</em>와 <em>언제 바뀌었는지</em>를 엑셀을 내려받지 않고 바로 확인할 수 있게 정리했습니다.</p></div>
+      <div class="bannerbody"><div class="legend" id="legend"></div></div>
+    </div>
+    <section>
+      <h2 id="nowtitle">지금 현황</h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+    <section>
+      <h2>시점별 종별 기관 수</h2>
+      <div class="panel"><div class="trend" id="trend"></div></div>
+    </section>
+    <section>
+      <div class="rowhead"><h2 id="recenttitle">최근 바뀐 곳</h2><a class="ghost" href="#changes" style="text-decoration:none">변경 목록 전체 보기</a></div>
+      <div class="scroll"><table id="recent"></table></div>
+    </section>
+  </div>
+
+  <!-- 병원 검색 -->
+  <div class="tab" id="t-search" hidden>
+    <section>
+      <div class="rowhead"><h2 id="listtitle">병원 검색</h2><button class="ghost" id="x-list" type="button">엑셀로 받기</button></div>
+      <div class="controls">
+        <input type="search" id="q" placeholder="병원명·옛 이름·주소로 찾기" aria-label="병원 찾기">
+        <label>분석 연도 <select id="year"></select></label>
+        <button class="ghost" id="reset" type="button">조건 지우기</button>
+      </div>
+      <p class="note" id="yearnote"></p>
+      <div class="scroll"><table id="list"></table></div>
+      <p class="note" id="more"></p>
+    </section>
+    <section>
+      <h2>여러 병원 한꺼번에 조회</h2>
+      <p class="note">병원명을 한 줄에 하나씩 붙여 넣거나(엑셀 한 열을 복사해 붙이면 됩니다) 파일을 올리면, 병원마다 종별을 찾아 엑셀로 내려받을 수 있습니다. 전국에서 찾되 같은 이름이 여러 곳이면 위에서 고른 지역을 먼저 봅니다.</p>
+      <textarea id="names" placeholder="아주대학교병원&#10;윌스기념병원&#10;포천우리병원"></textarea>
+      <div class="controls">
+        <button class="btn" id="run" type="button">조회</button>
+        <label class="ghost" style="cursor:pointer">파일 올리기 (xlsx·csv·txt)<input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" hidden></label>
+        <button class="ghost" id="x-batch" type="button">결과를 엑셀로 받기</button>
+        <span class="note" id="batchnote"></span>
+      </div>
+      <div class="scroll"><table id="batch"></table></div>
+    </section>
+  </div>
+
+  <!-- 변경 목록 -->
+  <div class="tab" id="t-changes" hidden>
+    <section>
+      <div class="rowhead"><h2 id="chtitle">변경 목록</h2><button class="ghost" id="x-changes" type="button">엑셀로 받기</button></div>
+      <div class="controls">
+        <label>기간 <select id="chperiod"></select></label>
+        <div class="chips" id="chchips"></div>
+      </div>
+      <div class="scroll"><table id="chtable"></table></div>
+    </section>
+  </div>
+
+  <!-- 변경 흐름 -->
+  <div class="tab" id="t-flow" hidden>
+    <section>
+      <h2>두 시점 사이 종별 이동</h2>
+      <div class="controls">
+        <label>기준 시점 <select id="ya"></select></label><span aria-hidden="true">→</span>
+        <label>비교 시점 <select id="yb"></select></label>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="panel scroll">
+        <p class="note" style="margin-bottom:10px">세로는 기준 시점 종별, 가로는 비교 시점 종별입니다. 칸을 누르면 아래에 그 기관이 나옵니다.</p>
+        <table class="matrix" id="matrix"></table>
+      </div>
+    </section>
+    <section>
+      <h2 id="flowtitle">해당 기관</h2>
+      <div class="scroll"><table id="flowlist"></table></div>
+    </section>
+  </div>
+
+  <!-- 지역별 -->
+  <div class="tab" id="t-region" hidden>
+    <section>
+      <div class="rowhead"><h2 id="areatitle">지역별 종별 구성</h2>
+        <label>시점 <select id="ar"></select></label></div>
+      <p class="note">지역 이름을 누르면 그 지역으로 좁혀집니다. 시군구를 누르면 병원 검색으로 넘어갑니다.</p>
+      <div class="scroll"><table id="area"></table></div>
+    </section>
+  </div>
+
+  <!-- 분류 기준 -->
+  <div class="tab" id="t-guide" hidden>
+    <section>
+      <h2>종별 6가지와 분류 순서</h2>
+      <ol class="guide">
+        <li><b>권역외상센터</b> — 아래 17곳은 E-gen 파일에 적힌 종별과 무관하게 권역외상센터로 적습니다.</li>
+        <li><b>권역응급의료센터 · 지역응급의료센터 · 지역응급의료기관</b> — E-gen 「1. 응급의료기관 현황」에 있는 병원은 파일에 적힌 대로 분류합니다.</li>
+        <li><b>응급의료기관 외의 의료기관(응급의료시설)</b> — E-gen 「2. 응급의료기관 외의 의료기관(응급의료시설)」에 있는 병원입니다.</li>
+        <li><b>응급의료기관/응급실 아닌 의료기관</b> — 두 파일 어디에도 없는 병원입니다. 이 페이지에서는 '미등재'로 줄여 적습니다.</li>
+      </ol>
+    </section>
+    <section>
+      <h2>권역외상센터 17곳</h2>
+      <ul class="cols" id="trauma"></ul>
+    </section>
+    <section>
+      <h2>어느 시점의 종별을 쓰나</h2>
+      <ul class="guide">
+        <li>분석 자료의 <b>사고 발생 연도 12월 기준</b> 파일을 씁니다. 예: 2024년 자료 분석 → 2024년 12월 31일 기준, 2025년 자료 분석 → 2025년 12월 31일 기준.</li>
+        <li>12월 기준 파일이 아직 없는 올해는 가장 최근 시점을 임시로 보여 줍니다. 병원 검색의 '분석 연도'가 이 규칙으로 종별을 골라 줍니다.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>직접 확인하는 방법</h2>
+      <ul class="guide">
+        <li>응급의료포털(E-gen) 공지사항 <a href="https://www.e-gen.or.kr/egen/notice.do" target="_blank" rel="noopener">www.e-gen.or.kr/egen/notice.do</a> 에서 「1. 응급의료기관 현황」과 「2. 응급의료기관 외의 의료기관(응급의료시설)」 엑셀을 내려받습니다. 매월 첫째 주에 갱신됩니다.</li>
+        <li>같은 이름의 병원이 다른 지역에 있을 수 있으니 시도·시군구 주소를 함께 확인합니다.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>이 페이지의 자료</h2>
+      <ul class="guide">
+        <li id="src"></li>
+        <li>공지 파일이 있는 시점은 그 파일을, 마지막 공지 파일 뒤로는 매월 1일 공공데이터포털 API(전국 응급의료기관 정보 조회 서비스)로 받은 현황을 씁니다.</li>
+        <li>시점 사이 같은 기관은 이름과 지역으로 잇고, 이름이 바뀐 곳은 주소가 같을 때 이었습니다. 그렇게 이은 기관은 이름 아래에 근거를 적었습니다.</li>
+        <li>지역 이름은 지금 이름으로 맞췄습니다(강원특별자치도, 전북특별자치도, 전남광주통합특별시).</li>
+        <li>권역외상센터 17곳은 지정 연도를 따지지 않고 모든 시점에 권역외상센터로 표시합니다.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer><div class="in">
+  <p>경기도 외상체계지원단 내부 업무용 페이지입니다.</p>
+  <p>경기 수원시 영통구 월드컵로150번길 21 아주대학교요양병원 지하2층 &nbsp; TEL. 031-5174-5490~6</p>
+</div></footer>
+
+<script src="output/data.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script>
+const SHORT = ["외상", "권역", "센터", "기관", "시설"], NONE = "미등재";
+const LONG = ["권역외상센터", "권역응급의료센터", "지역응급의료센터", "지역응급의료기관", "응급의료시설"];
+const NONE_LONG = "응급의료기관/응급실 아닌 의료기관";
+const GS = [0, 1, 2, 3, 4], GSX = [0, 1, 2, 3, 4, -1];
+const KIND = { up: "▲ 승급", down: "▼ 강등", new: "＋ 신규 지정", out: "－ 지정 해제", same: "변동 없음" };
+const TABS = ["summary", "search", "changes", "flow", "region", "guide"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cls = g => g < 0 ? "cx" : "c" + g;
+const full = g => g < 0 ? NONE_LONG : D.grades[g];
+const mid = g => g < 0 ? NONE_LONG : LONG[g];
+const badge = g => `<span class="badge ${cls(g)}">${g < 0 ? NONE : LONG[g]}</span>`;
+const ko = (p, q) => p.localeCompare(q, "ko");
+const norm = s => String(s).replace(/[\s()（）·.,\-]/g, "").toLowerCase();
+const kindOf = (x, y) => x === y ? "same" : x < 0 ? "new" : y < 0 ? "out" : y < x ? "up" : "down";
+const tagCls = k => k === "up" || k === "new" ? "up" : k === "same" ? "same" : "down";
+const D = window.EGEN_DATA, N = D.years.length, LAST = N - 1;
+const S = { tab: "summary", a: LAST - 1, b: LAST, ar: LAST, type: "changed", cell: null, sido: "경기도", sgg: "", q: "",
+            limit: 150, year: "", chp: "", cht: "", batch: [] };
+
+const scope = () => S.sido ? D.rows.filter(r => r.sido === S.sido) : D.rows;
+const where = () => [S.sido || "전국", S.sgg].filter(Boolean).join(" ");
+// 분석 연도 → 쓸 시점: 그 해 12월 파일이 있으면 그것, 없으면 그 해의 마지막 시점(임시)
+const YEARS = [...new Set(D.years.map(y => y.slice(0, 4)))];
+const yearIdx = y => { const i = D.years.indexOf(y); return i >= 0 ? i : D.years.map(l => l.slice(0, 4)).lastIndexOf(y); };
+const strip = (r, marks = []) => `<span class="strip">${r.g.map((g, i) => `<span class="${cls(g)}${marks.includes(i) ? " cmp" : ""}"
+  title="${D.years[i]} ${mid(g)}">${g < 0 ? "–" : SHORT[g]}</span>`).join("")}</span>`;
+const stripHead = () => `<span class="strip-head">${D.years.map(y => `<span>${y.slice(2)}</span>`).join("")}</span>`;
+const nameCell = r => { const extra = [r.names.length ? "옛 이름: " + r.names.join(", ") : "", r.link.join(" · ")].filter(Boolean).join(" | ");
+  return `<div class="hname">${esc(r.name)}</div><div class="sub">${esc([r.type, r.addr].filter(Boolean).join(" · "))}</div>${extra ? `<div class="sub">${esc(extra)}</div>` : ""}`; };
+const empty = (n, msg) => `<tr><td colspan="${n}" class="sub" style="padding:20px 10px">${msg}</td></tr>`;
+
+function saveXlsx(name, rows) {                       // rows = 머리글 포함 2차원 배열
+  if (window.XLSX) { const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "종별");
+    XLSX.writeFile(wb, name + ".xlsx"); return; }
+  const csv = "﻿" + rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name + ".csv"; a.click();
+}
+const gradeCols = r => r.g.map(full);
+
+/* ── 요약 ── */
+function events() {                                   // 이웃한 시점 사이의 변경 전부(최신순)
+  const out = [];
+  for (let i = LAST; i >= 1; i--) scope().forEach(r => { if (r.g[i - 1] !== r.g[i]) out.push({ i, r, x: r.g[i - 1], y: r.g[i], k: kindOf(r.g[i - 1], r.g[i]) }); });
+  return out;
+}
+const eventRow = e => `<tr><td style="white-space:nowrap">${D.years[e.i - 1]} → ${D.years[e.i]}</td><td>${nameCell(e.r)}</td>
+  <td style="white-space:nowrap">${esc(e.r.sido)}<div class="sub">${esc(e.r.sgg)}</div></td>
+  <td style="white-space:nowrap">${badge(e.x)} → ${badge(e.y)}</td><td><span class="tag ${tagCls(e.k)}">${KIND[e.k]}</span></td></tr>`;
+const eventHead = `<thead><tr><th>시점</th><th>기관</th><th>지역</th><th>종별</th><th>유형</th></tr></thead>`;
+
+function drawSummary() {
+  const rows = scope();
+  $("nowtitle").textContent = `지금 현황 · ${where()} (${D.snapshot[LAST]} 기준)`;
+  $("tiles").innerHTML = GSX.map(g => { const n = rows.filter(r => r.g[LAST] === g).length, d = n - rows.filter(r => r.g[LAST - 1] === g).length;
+    return `<div class="tile"><div class="k"><i class="sw ${cls(g)}"></i>${g < 0 ? NONE : LONG[g]}</div><div class="v">${n}</div>
+      <div class="d ${d > 0 ? "up" : d < 0 ? "down" : ""}">${D.years[LAST - 1]} 대비 ${d > 0 ? "+" + d : d < 0 ? d : "변동 없음"}</div></div>`; }).join("");
+  const max = Math.max(1, ...D.years.map((_, y) => rows.filter(r => r.g[y] >= 0).length));
+  $("trend").innerHTML = D.years.map((yr, y) => { const n = GS.map(g => rows.filter(r => r.g[y] === g).length), tot = n.reduce((p, c) => p + c);
+    return `<div class="yr">${yr}<small>${D.snapshot[y]}</small></div>
+      <div class="bar" style="width:${tot / max * 100}%">${n.map((v, g) => v ? `<div class="c${g}" style="flex:${v}" title="${yr} ${LONG[g]} ${v}곳">${v}</div>` : "").join("")}</div>
+      <div class="tot">${tot}곳</div>`; }).join("");
+  const ev = events().filter(e => e.i === LAST);
+  $("recenttitle").textContent = `최근 바뀐 곳 · ${D.years[LAST - 1]} → ${D.years[LAST]} ${ev.length}곳`;
+  $("recent").innerHTML = eventHead + `<tbody>${ev.length ? ev.map(eventRow).join("") : empty(5, "이 지역은 직전 시점과 달라진 곳이 없습니다.")}</tbody>`;
+}
+
+/* ── 병원 검색 ── */
+function filtered() { const q = norm(S.q);
+  return scope().filter(r => (!S.sgg || r.sgg === S.sgg) && (!q || r._key.includes(q))); }
+function drawSearch() {
+  const rs = filtered(), yi = yearIdx(S.year), temp = D.years[yi] !== S.year;
+  $("listtitle").textContent = `병원 검색 · ${where()} ${rs.length}곳`;
+  $("yearnote").textContent = `${S.year}년 자료 분석에는 ${D.snapshot[yi]} 기준 종별을 씁니다.` + (temp ? " 12월 기준 파일이 아직 없어 가장 최근 시점을 임시로 보여 줍니다." : "");
+  $("list").innerHTML = `<thead><tr><th>기관</th><th>지역</th><th>${stripHead()}</th><th>${S.year}년 분석 종별</th></tr></thead><tbody>` +
+    (rs.length ? rs.slice(0, S.limit).map(r => `<tr><td>${nameCell(r)}</td>
+        <td style="white-space:nowrap">${esc(r.sido)}<div class="sub">${esc(r.sgg)}</div></td><td>${strip(r, [yi])}</td><td>${badge(r.g[yi])}</td></tr>`).join("")
+      : empty(4, "이 조건에 맞는 기관이 E-gen 자료에 없습니다. 지역을 전국으로 바꿔도 없으면 두 파일에 없는 병원이므로 <b>응급의료기관/응급실 아닌 의료기관</b>으로 분류합니다. 이름 표기가 다를 수 있으니 이름 일부로도 찾아보세요.")) + `</tbody>`;
+  $("more").innerHTML = rs.length > S.limit ? `${S.limit}곳까지 표시했습니다. <button class="ghost" type="button" id="showall">나머지 ${rs.length - S.limit}곳 더 보기</button>` : "";
+}
+function lookup(text) {                               // 병원명 하나 → {status, hits}
+  const q = norm(text); if (!q) return null;
+  let hits = D.rows.filter(r => r._names.includes(q));
+  if (!hits.length && q.length >= 3) hits = D.rows.filter(r => r._names.some(n => n.includes(q) || q.includes(n)));
+  if (hits.length > 1 && S.sido) { const near = hits.filter(r => r.sido === S.sido); if (near.length) hits = near; }
+  return { text, hits, status: hits.length === 1 ? "찾음" : hits.length ? `같은 이름 ${hits.length}곳` : "E-gen에 없음" };
+}
+function drawBatch() {
+  const yi = yearIdx(S.year), b = S.batch;
+  $("batchnote").textContent = b.length ? `${b.length}건 중 찾음 ${b.filter(x => x.hits.length === 1).length}, 같은 이름 여러 곳 ${b.filter(x => x.hits.length > 1).length}, 없음 ${b.filter(x => !x.hits.length).length}` : "";
+  $("batch").innerHTML = !b.length ? "" : `<thead><tr><th>입력한 이름</th><th>결과</th><th>기관(E-gen)</th><th>지역</th><th>${S.year}년 분석 종별</th></tr></thead><tbody>` +
+    b.map(x => { const r = x.hits.length === 1 ? x.hits[0] : null;
+      return `<tr><td>${esc(x.text)}</td><td><span class="tag ${r ? "up" : x.hits.length ? "down" : "same"}">${x.status}</span></td>
+        <td>${r ? nameCell(r) : x.hits.length ? `<div class="sub">${x.hits.slice(0, 6).map(h => esc(`${h.name}(${h.sido} ${h.sgg})`)).join(", ")}</div>` : `<div class="sub">두 파일에 없음. 이름 표기를 확인하세요.</div>`}</td>
+        <td style="white-space:nowrap">${r ? esc(r.sido + " " + r.sgg) : ""}</td><td>${r ? badge(r.g[yi]) : x.hits.length ? "" : badge(-1)}</td></tr>`; }).join("") + `</tbody>`;
+}
+
+/* ── 변경 목록 ── */
+function chEvents() { return events().filter(e => (!S.chp || e.i === +S.chp) && (!S.cht || e.k === S.cht)); }
+function drawChanges() {
+  const all = events().filter(e => !S.chp || e.i === +S.chp), ev = chEvents();
+  $("chtitle").textContent = `변경 목록 · ${where()} ${ev.length}건`;
+  $("chchips").innerHTML = ["up", "down", "new", "out"].map(k => `<button class="chip" type="button" data-cht="${k}" aria-pressed="${S.cht === k}">${KIND[k]} <b>${all.filter(e => e.k === k).length}</b></button>`).join("");
+  $("chtable").innerHTML = eventHead + `<tbody>${ev.length ? ev.map(eventRow).join("") : empty(5, "이 조건에 맞는 변경이 없습니다.")}</tbody>`;
+}
+
+/* ── 변경 흐름 ── */
+const kind = r => kindOf(r.g[S.a], r.g[S.b]);
+function flowRows() { return scope().filter(r => { const k = kind(r);
+  if (S.cell) return r.g[S.a] === S.cell[0] && r.g[S.b] === S.cell[1];
+  return S.type === "changed" ? k !== "same" : !S.type || k === S.type; }); }
+function drawFlow() {
+  const rows = scope(), cnt = { up: 0, down: 0, new: 0, out: 0, same: 0 };
+  rows.forEach(r => cnt[kind(r)]++);
+  $("chips").innerHTML = ["up", "down", "new", "out"].map(k => `<button class="chip" type="button" data-type="${k}" aria-pressed="${!S.cell && S.type === k}">${KIND[k]} <b>${cnt[k]}</b></button>`).join("") +
+    `<button class="chip" type="button" data-type="changed" aria-pressed="${!S.cell && S.type === "changed"}">달라진 기관 전체 <b>${rows.length - cnt.same}</b></button>`;
+  const name = g => g < 0 ? NONE : SHORT[g];
+  $("matrix").innerHTML = `<thead><tr><th>${D.years[S.a]} ＼ ${D.years[S.b]}</th>${GSX.map(g => `<th title="${mid(g)}"><i class="sw ${cls(g)}"></i> ${name(g)}</th>`).join("")}</tr></thead><tbody>` +
+    GSX.map(x => `<tr><th class="rowh" title="${mid(x)}"><i class="sw ${cls(x)}"></i> ${name(x)}</th>${GSX.map(y => {
+      const n = x < 0 && y < 0 ? 0 : rows.filter(r => r.g[S.a] === x && r.g[S.b] === y).length;
+      if (!n) return `<td class="zero">·</td>`;
+      const on = S.cell && S.cell[0] === x && S.cell[1] === y;
+      return `<td><button type="button" class="${x === y ? "same" : "move"}" data-cell="${x},${y}" aria-pressed="${!!on}" title="${mid(x)} → ${mid(y)} ${n}곳">${n}</button></td>`;
+    }).join("")}</tr>`).join("") + `</tbody>`;
+  const rs = flowRows();
+  $("flowtitle").textContent = `해당 기관 · ${where()} ${rs.length}곳`;
+  $("flowlist").innerHTML = `<thead><tr><th>기관</th><th>지역</th><th>${stripHead()}</th><th>${D.years[S.a]} → ${D.years[S.b]}</th></tr></thead><tbody>` +
+    (rs.length ? rs.slice(0, 300).map(r => { const k = kind(r); return `<tr><td>${nameCell(r)}</td>
+      <td style="white-space:nowrap">${esc(r.sido)}<div class="sub">${esc(r.sgg)}</div></td><td>${strip(r, [S.a, S.b])}</td>
+      <td><span class="tag ${tagCls(k)}">${KIND[k]}</span></td></tr>`; }).join("") : empty(4, "두 시점 사이에 달라진 기관이 없습니다.")) + `</tbody>`;
+}
+
+/* ── 지역별 ── */
+function drawRegion() {
+  const rows = scope(), key = S.sido ? "sgg" : "sido", y = S.ar, prev = Math.max(0, y - 1);
+  $("areatitle").textContent = `지역별 종별 구성 · ${S.sido || "전국"}`;
+  const areas = [...new Set(rows.map(r => r[key]))].sort(ko);
+  const line = (label, rs, btn) => { const n = GS.map(g => rs.filter(r => r.g[y] === g).length), tot = n.reduce((p, c) => p + c);
+    return `<tr${btn ? "" : ' class="on"'}><td>${btn ? `<button type="button" class="link" data-area="${esc(label)}">${esc(label)}</button>` : `<b>${esc(label)}</b>`}</td>
+      ${n.map(v => `<td class="num">${v || "·"}</td>`).join("")}<td class="num"><b>${tot}</b></td>
+      <td><div class="bar mini">${n.map((v, g) => v ? `<div class="c${g}" style="flex:${v}" title="${LONG[g]} ${v}곳"></div>` : "").join("")}</div></td>
+      <td class="num">${rs.filter(r => r.g[prev] !== r.g[y]).length || "·"}</td></tr>`; };
+  $("area").innerHTML = `<thead><tr><th>${S.sido ? "시군구" : "시도"}</th>${GS.map(g => `<th class="num"><i class="sw c${g}"></i> ${SHORT[g]}</th>`).join("")}
+    <th class="num">합계</th><th>구성</th><th class="num">${D.years[prev]} 대비 바뀐 곳</th></tr></thead><tbody>` +
+    line(S.sido || "전국", rows, false) + areas.map(a => line(a, rows.filter(r => r[key] === a), true)).join("") + `</tbody>`;
+}
+
+const DRAW = { summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
+function draw() { DRAW[S.tab](); }
+function route() {
+  S.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "summary";
+  TABS.forEach(t => $("t-" + t).hidden = t !== S.tab);
+  document.querySelectorAll("#tabs a").forEach(a => a.getAttribute("href") === "#" + S.tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  draw();
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.type) { S.type = b.dataset.type; S.cell = null; }
+  else if (b.dataset.cell) { const c = b.dataset.cell.split(",").map(Number); S.cell = S.cell && S.cell[0] === c[0] && S.cell[1] === c[1] ? null : c; }
+  else if (b.dataset.cht) S.cht = S.cht === b.dataset.cht ? "" : b.dataset.cht;
+  else if (b.dataset.area) { if (S.sido) { S.sgg = b.dataset.area; location.hash = "search"; return; } S.sido = b.dataset.area; $("sido").value = S.sido; }
+  else if (b.id === "reset") { S.sgg = ""; S.q = ""; $("q").value = ""; }
+  else if (b.id === "showall") S.limit = 1e9;
+  else if (b.id === "run") S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean);
+  else if (b.id === "x-list") return saveXlsx("응급의료기관_종별_" + where().replace(/\s/g, "_"),
+    [["기관명", "시도", "시군구", "주소", "기관분류", `${S.year}년 분석 종별`, ...D.years]].concat(filtered().map(r => [r.name, r.sido, r.sgg, r.addr, r.type, full(r.g[yearIdx(S.year)]), ...gradeCols(r)])));
+  else if (b.id === "x-batch") { if (!S.batch.length) S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean); drawBatch();
+    return saveXlsx("병원_종별_조회결과", [["입력한 이름", "결과", "기관명(E-gen)", "시도", "시군구", "주소", `${S.year}년 분석 종별`, ...D.years]].concat(S.batch.map(x => {
+      const r = x.hits.length === 1 ? x.hits[0] : null, yi = yearIdx(S.year);
+      return r ? [x.text, x.status, r.name, r.sido, r.sgg, r.addr, full(r.g[yi]), ...gradeCols(r)]
+        : x.hits.length ? [x.text, x.status, x.hits.map(h => `${h.name}(${h.sido} ${h.sgg})`).join(", "), "", "", "", "", ...D.years.map(() => "")]
+        : [x.text, x.status + " (이름 확인 필요)", "", "", "", "", NONE_LONG, ...D.years.map(() => NONE_LONG)]; }))); }
+  else if (b.id === "x-changes") return saveXlsx("응급의료기관_종별_변경목록",
+    [["기준 시점", "비교 시점", "기관명", "시도", "시군구", "전 종별", "후 종별", "유형"]].concat(chEvents().map(e => [D.years[e.i - 1], D.years[e.i], e.r.name, e.r.sido, e.r.sgg, full(e.x), full(e.y), KIND[e.k].slice(2)])));
+  else return;
+  draw();
+});
+$("q").addEventListener("input", e => { S.q = e.target.value; drawSearch(); });
+$("sido").addEventListener("change", e => { S.sido = e.target.value; S.sgg = ""; S.cell = null; draw(); });
+$("year").addEventListener("change", e => { S.year = e.target.value; draw(); });
+$("chperiod").addEventListener("change", e => { S.chp = e.target.value; drawChanges(); });
+$("ar").addEventListener("change", e => { S.ar = +e.target.value; drawRegion(); });
+["ya", "yb"].forEach(id => $(id).addEventListener("change", () => { S.a = +$("ya").value; S.b = +$("yb").value; S.cell = null; drawFlow(); }));
+$("file").addEventListener("change", async e => {
+  const f = e.target.files[0]; if (!f) return;
+  let lines;
+  if (/\.xlsx?$/i.test(f.name) && window.XLSX) { const wb = XLSX.read(await f.arrayBuffer());
+    lines = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 }).map(r => r[0]); }
+  else lines = (await f.text()).split(/\r?\n/).map(l => l.split(/[,\t]/)[0].replace(/^"|"$/g, ""));
+  $("names").value = lines.filter(v => v != null && String(v).trim()).join("\n"); e.target.value = "";
+  S.batch = $("names").value.split(/\r?\n/).map(lookup).filter(Boolean); drawBatch();
+});
+window.addEventListener("hashchange", route);
+
+D.rows.forEach(r => { r._names = [r.name, ...r.names].map(norm); r._key = norm([r.name, ...r.names, r.addr].join("")); });
+const popt = D.years.map((y, i) => `<option value="${i}">${y}</option>`).join("");
+$("ya").innerHTML = popt; $("yb").innerHTML = popt; $("ar").innerHTML = popt; $("ya").value = S.a; $("yb").value = S.b; $("ar").value = S.ar;
+$("chperiod").innerHTML = `<option value="">전체 기간</option>` + D.years.slice(1).map((y, i) => `<option value="${i + 1}">${D.years[i]} → ${y}</option>`).reverse().join("");
+S.year = YEARS.at(-1); $("year").innerHTML = YEARS.map(y => `<option>${y}</option>`).join(""); $("year").value = S.year;
+$("sido").innerHTML = `<option value="">전국</option>` + [...new Set(D.rows.map(r => r.sido))].sort(ko).map(s => `<option>${esc(s)}</option>`).join("");
+$("sido").value = S.sido;
+$("legend").innerHTML = LONG.map((n, i) => `<span><i class="sw c${i}"></i>${n}</span>`).join("") + `<span><i class="sw cx"></i>${NONE_LONG}(${NONE})</span>`;
+$("asof").textContent = `자료 기준 ${D.snapshot[LAST]}`;
+$("trauma").innerHTML = D.rows.filter(r => r.g.includes(0)).map(r => `<li>${esc(r.name)} <span class="sub">${esc(r.sido)}</span></li>`).join("");
+$("src").textContent = `E-gen 공지 파일과 공공데이터포털 API, ${D.snapshot[0]}~${D.snapshot[LAST]} ${N}개 시점, 전국 ${D.rows.length}개 기관.`;
+route();
+</script>
+</body>
+</html>
