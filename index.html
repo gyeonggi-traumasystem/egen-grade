@@ -288,7 +288,7 @@ footer p { margin: 0; }
       </ul>
     </section>
   </div>
-  <!-- 자원 변경 검토 (output/changes.js 가 있을 때만 보임 — 내부 검토용, 공개 배포본에는 없음) -->
+  <!-- 자원 변경 검토 (output/changes.js 가 있을 때만 보임) -->
   <div class="tab" id="t-review" hidden>
     <div>
       <div class="banner"><p><em>경기도 지역별 맞춤형 이송지침</em>을 고칠 때 확인할 자원 변경을 한곳에 모았습니다. 변경마다 <em>지침 반영 여부</em>를 표시해 두고, 반영이 필요한 것만 골라 볼 수 있습니다.</p></div>
@@ -302,7 +302,7 @@ footer p { margin: 0; }
     <section>
       <div class="rowhead"><h2 id="rvtitle">변경 목록</h2><button class="ghost" id="x-review" type="button">엑셀로 받기</button></div>
       <div class="controls"><span class="note">구분</span><div class="chips" id="rvcats"></div></div>
-      <p class="note">'자료 없음'인 구분은 자동으로 비교할 공식 자료가 아직 없습니다. <b>hospital_grade_site/changes_manual.csv</b>에 한 줄씩 적으면 이 목록에 함께 나옵니다. 닥터헬기 인계점의 '변경'은 이름만 달라진 것으로 보이는 곳이라 같은 곳인지 확인이 필요합니다.</p>
+      <p class="note">'추가 예정'·'자료 없음'인 구분은 비교할 공식 자료를 확보하는 대로 넣습니다. 닥터헬기 인계점의 '변경'은 이름만 달라진 것으로 보이는 곳이라 같은 곳인지 확인이 필요합니다.</p>
       <div class="controls">
         <label>시군 <select id="rvsg"></select></label>
         <label>변경 <select id="rvtype"><option value="">전체</option><option>추가</option><option>폐지</option><option>변경</option></select></label>
@@ -317,7 +317,7 @@ footer p { margin: 0; }
 </main>
 
 <footer><div class="in">
-  <p>경기도 외상체계지원단 내부 업무용 페이지입니다.</p>
+  <p>경기도 외상체계지원단</p>
   <p>경기 수원시 영통구 월드컵로150번길 21 아주대학교요양병원 지하2층 &nbsp; TEL. 031-5174-5490~6</p>
 </div></footer>
 
@@ -330,7 +330,7 @@ const LONG = ["권역외상센터", "권역응급의료센터", "지역응급의
 const NONE_LONG = "응급의료기관/응급실 아닌 의료기관";
 const GS = [0, 1, 2, 3, 4], GSX = [0, 1, 2, 3, 4, -1];
 const KIND = { up: "▲ 승급", down: "▼ 강등", new: "＋ 신규 지정", out: "－ 지정 해제", same: "변동 없음" };
-const RC = window.RESOURCE_CHANGES;                   // 내부 검토용 자료(없으면 탭을 숨김)
+const RC = window.RESOURCE_CHANGES;                   // 자원 변경 자료(없으면 탭을 숨김)
 const TABS = ["summary", "search", "changes", "flow", "region", "guide"].concat(RC ? ["review"] : []);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -496,7 +496,7 @@ function drawReview() {
   const all = rvItems(), rs = rvFiltered(), kc = { 추가: "add", 폐지: "del", 변경: "chg" };
   $("rvsrc").textContent = `닥터헬기 인계점: ${RC.helipad.map(h => `${h.label} ${h.n}곳`).join(" → ")} 비교 · 응급의료기관 종별: E-gen ${D.snapshot[0]}~${D.snapshot[LAST]} · 행정구역: E-gen 주소 표기 · 자료 만든 날 ${RC.made}`;
   $("rvcats").innerHTML = RC.cats.map(c => { const n = all.filter(it => it.cat === c && rvPass(it, "cat")).length;
-    return `<button class="chip" type="button" data-rvcat="${c}" aria-pressed="${R.cats.includes(c)}">${c} <b>${all.some(it => it.cat === c) ? n : "자료 없음"}</b></button>`; }).join("");
+    return `<button class="chip" type="button" data-rvcat="${c}" aria-pressed="${R.cats.includes(c)}">${c} <b>${all.some(it => it.cat === c) ? n : c === "소방헬기 인계점" ? "추가 예정" : "자료 없음"}</b></button>`; }).join("");
   $("rvstates").innerHTML = RV_STATES.map(st => `<button class="chip" type="button" data-rvstate="${st}" aria-pressed="${R.states.includes(st)}">${st} <b>${all.filter(it => rvState(it) === st && rvPass(it, "state")).length}</b></button>`).join("");
   const sgs = [...new Set(all.map(it => it.sigun))].sort(ko), cats = RC.cats.filter(c => all.some(it => it.cat === c));
   $("rvarea").innerHTML = `<thead><tr><th>시군</th>${cats.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">합계</th><th class="num">반영 필요</th><th class="num">미검토</th></tr></thead><tbody>` +
