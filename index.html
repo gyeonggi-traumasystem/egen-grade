@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>응급의료기관 종별 현황 | 경기도 외상체계지원단</title>
+<title>경기도 응급의료자원 현황 | 경기도 외상체계지원단</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 /* 틀: 로고 머리글 → 파란 탭 띠(지원단 홈페이지 메뉴 띠 모양) → 제목+지역 선택 → 탭 내용 → 바닥글. 색은 경기도 파랑·초록. */
@@ -35,7 +35,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--fo
 .gnb a:last-child { border-right: 1px solid rgba(255,255,255,.18); }
 .gnb a:hover { background: var(--blue-deep); }
 .gnb a[aria-current="page"] { background: #fff; color: var(--blue); border-bottom-color: var(--green); }
-@media (max-width: 760px) { .gnb .in { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } .gnb a { font-size: 14px; padding: 10px 4px; } .top img { height: 22px; } }
+@media (max-width: 760px) { .gnb .in { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } .gnb .in { grid-template-columns: repeat(4, 1fr); } .gnb a { font-size: 14px; padding: 10px 4px; } .top img { height: 22px; } }
 main { padding-block: 32px 64px; }
 .pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px;
   border-bottom: 1px solid #000; padding-bottom: 10px; margin-bottom: 26px; }
@@ -71,6 +71,9 @@ td.num, th.num { text-align: right; }
 @media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .tile { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
   background: #fff; color: var(--fg); text-align: left; }
+.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+a.tile { text-decoration: none; color: inherit; }
 .tile:hover { border-color: var(--blue); background: var(--soft-blue); }
 .chip .sw { align-self: center; }
 .tile .k { font-size: 13px; color: #3c4454; display: flex; align-items: center; gap: 6px; }
@@ -131,6 +134,11 @@ tr.on td { background: var(--soft-blue); }
 .sub { color: var(--muted); font-size: 12.5px; }
 .tag { font-size: 13px; font-weight: 500; white-space: nowrap; }
 .tag.up { color: var(--up); } .tag.down { color: var(--down); } .tag.same { color: #999; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 18px; border-bottom: 2px solid var(--line); }
+.subtabs:empty { display: none; }
+.subtabs a { padding: 9px 18px; text-decoration: none; color: var(--fg); font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+.subtabs a:hover { color: var(--blue); }
+.subtabs a[aria-current="page"] { color: var(--blue); border-bottom-color: var(--blue); }
 .rowhead { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
 .rv select { padding: 4px 6px; font-size: 13.5px; }
 .rv select.need { background: #fff3cd; border-color: var(--yellow); font-weight: 600; }
@@ -158,23 +166,26 @@ footer p { margin: 0; }
     <button class="ghost" id="logout" type="button" hidden>로그아웃</button>
   </div>
 </div>
-<nav class="gnb"><div class="in" id="tabs">
-  <a href="#summary">요약</a><a href="#search">병원 검색</a><a href="#changes">변경 목록</a>
-  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a><a href="#review" hidden>자원 변경 검토</a><a href="#agency" hidden>유관기관</a><a href="#guideline" hidden>지침 대조</a>
-</div></nav>
+<nav class="gnb"><div class="in" id="tabs"></div></nav>
 
 <main class="in">
   <div class="pagehead">
     <h1 id="title">응급의료기관 종별 현황</h1>
     <label>지역 <select id="sido"></select></label>
   </div>
+  <div class="subtabs" id="subtabs"></div>
 
   <!-- 요약 -->
   <div class="tab" id="t-summary">
     <div>
-      <div class="banner"><p>응급의료포털(E-gen)의 응급의료기관 지정 현황을 <em>기관 단위로 이어 붙여</em>, 어느 병원이 <em>어떤 종별인지</em>와 <em>언제 바뀌었는지</em>를 엑셀을 내려받지 않고 바로 확인할 수 있게 정리했습니다.</p></div>
+      <div class="banner"><p>경기도 이송지침에 쓰는 응급의료자원(<em>응급의료기관·소방서·119안전센터·보건소·헬기 인계점</em>)의 <em>지금 현황</em>과 <em>바뀐 것</em>을 모았습니다. 이 탭은 응급의료포털(E-gen) 지정 현황을 기관 단위로 이어 붙여, 어느 병원이 어떤 종별인지와 언제 바뀌었는지를 보여 줍니다.</p></div>
       <div class="bannerbody"><div class="legend" id="legend"></div></div>
     </div>
+    <section id="newsbox">
+      <h2>최근 바뀐 것 · 경기도</h2>
+      <p class="note">자원마다 가장 최근에 비교한 구간입니다(자료가 갱신되는 주기가 달라 구간이 서로 다릅니다). 칸을 누르면 그 내용으로 넘어갑니다.</p>
+      <div class="tiles four" id="news"></div>
+    </section>
     <section>
       <h2 id="nowtitle">지금 현황</h2>
       <p class="note">칸을 누르면 그 종별의 기관 목록으로 넘어가고, 거기서 엑셀로 받을 수 있습니다.</p>
@@ -331,10 +342,32 @@ footer p { margin: 0; }
       <p class="note">'지침 검토' 표시는 이 컴퓨터의 이 브라우저에만 저장됩니다. 다른 사람과 나누려면 엑셀로 받아 전달하세요.</p>
     </section>
   </div>
-  <!-- 유관기관 (output/agencies.js 가 있을 때만 보임) -->
+  <!-- 소방서·119안전센터·보건소 공용 (output/agencies.js 를 구분으로 걸러 보여 줌) -->
+  <div class="tab" id="t-cat" hidden>
+    <div>
+      <div class="banner"><p id="catlead"></p></div>
+      <div class="bannerbody"><p class="note" id="catsrc"></p></div>
+    </div>
+    <section>
+      <div class="rowhead"><h2 id="cattitle"></h2><button class="ghost" id="x-cat" type="button">엑셀로 받기</button></div>
+      <div class="controls">
+        <label>이름·주소 <input id="catq" type="search" placeholder="예: 가화로"></label>
+        <button class="ghost" id="catreset" type="button">조건 지우기</button>
+        <span class="note">시군을 누르면 그 시군만 보입니다.</span>
+      </div>
+      <div class="chips" id="catchips"></div>
+      <div class="scroll"><table id="catlist"></table></div>
+    </section>
+    <section id="catchg">
+      <h2 id="catchgtitle"></h2>
+      <p class="note">현황 자료를 시점끼리 비교한 것입니다. 닥터헬기 인계점의 '변경'은 이름만 달라진 것으로 보이는 곳이라 같은 곳인지 확인이 필요합니다. 지침에 반영했는지 표시는 <a href="#review">지침 검토</a>에서 합니다.</p>
+      <div class="scroll"><table class="rv" id="catchglist"></table></div>
+    </section>
+  </div>
+  <!-- 배포처 목록 (output/agencies.js 가 있을 때만 보임) -->
   <div class="tab" id="t-agency" hidden>
     <div>
-      <div class="banner"><p>경기도의 <em>응급의료기관·보건소·소방서·119안전센터</em> 주소와 우편번호를 한곳에 모았습니다. 조건으로 고른 목록을 <em>배포처 목록 엑셀</em>로 받을 수 있습니다.</p></div>
+      <div class="banner"><p>경기도의 <em>응급의료기관·보건소·소방서·119안전센터</em>를 조건으로 골라 <em>배포처 목록 엑셀</em>(번호·주소·우편번호·배포 부수)로 받습니다.</p></div>
       <div class="bannerbody"><p class="note" id="agsrc"></p></div>
     </div>
     <section>
@@ -398,7 +431,6 @@ const NONE_LONG = "응급의료기관/응급실 아닌 의료기관";
 const GS = [0, 1, 2, 3, 4], GSX = [0, 1, 2, 3, 4, -1];
 const KIND = { up: "▲ 승급", down: "▼ 강등", new: "＋ 신규 지정", out: "－ 지정 해제", same: "변동 없음" };
 const RC = window.RESOURCE_CHANGES;                   // 자원 변경 자료(없으면 탭을 숨김)
-const TABS = ["summary", "search", "changes", "flow", "region", "guide"].concat(RC ? ["review"] : [], window.AGENCIES ? ["agency"] : []);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cls = g => g < 0 ? "cx" : "c" + g;
@@ -444,7 +476,15 @@ const eventRow = e => `<tr><td style="white-space:nowrap">${D.years[e.i - 1]} �
   <td style="white-space:nowrap">${badge(e.x)} → ${badge(e.y)}</td><td><span class="tag ${tagCls(e.k)}">${KIND[e.k]}</span></td></tr>`;
 const eventHead = `<thead><tr><th>시점</th><th>기관</th><th>지역</th><th>종별</th><th>유형</th></tr></thead>`;
 
+function drawNews() {                                 // 자원별로 가장 최근 비교 구간의 변경 건수
+  $("newsbox").hidden = !RC; if (!RC) return;
+  const all = rvItems(), to = { "응급의료기관 종별": "changes", "119안전센터": "center", "닥터헬기 인계점": RC.pads ? "helipad" : "review", "행정구역 개편": "review" };
+  $("news").innerHTML = Object.keys(to).map(c => { const its = all.filter(it => it.cat === c);
+    const w = c === "응급의료기관 종별" ? `${D.years[LAST - 1]} → ${D.years[LAST]}` : its.map(it => it.when).sort().at(-1), now = its.filter(it => it.when === w), n = t => now.filter(it => it.type === t).length;
+    return `<a class="tile" href="#${to[c]}"><span class="k">${c}</span><span class="v">${now.length}건</span><span class="d">${w || "비교한 구간 없음"}</span><span class="d">추가 ${n("추가")} · 폐지 ${n("폐지")} · 변경 ${n("변경")}</span></a>`; }).join("");
+}
 function drawSummary() {
+  drawNews();
   const rows = scope();
   $("nowtitle").textContent = `지금 현황 · ${where()} (${D.snapshot[LAST]} 기준)`;
   $("tiles").innerHTML = GSX.map(g => { const n = rows.filter(r => r.g[LAST] === g).length, d = n - rows.filter(r => r.g[LAST - 1] === g).length;
@@ -639,7 +679,6 @@ async function unlock(pw) {
 async function login(pw, quiet) {
   try { PV = await unlock(pw); } catch (e) { if (!quiet) $("loginmsg").textContent = "비밀번호가 맞지 않습니다."; return; }
   try { sessionStorage.setItem("egen-grade-pw", pw); } catch (e) {}
-  TABS.push("guideline"); document.querySelector('#tabs a[href="#guideline"]').hidden = false;
   $("login").hidden = true; $("loginform").hidden = true; $("loginmsg").textContent = "관계자 화면 열림"; $("logout").hidden = false;
   $("gdsg").innerHTML = `<option value="">전체</option>` + PV.sigun.map(v => `<option>${v}</option>`).join("");
   $("gdsg").addEventListener("change", e => { G.sg = e.target.value; drawGuideline(); });
@@ -716,7 +755,7 @@ function saveAgency() {
   XLSX.utils.book_append_sheet(wb, ws, `배포처 목록(${rs.length}곳, ${sum}부)`); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(total), "총 배포수량");
   XLSX.writeFile(wb, name + ".xlsx");
 }
-if (AG) { document.querySelector('#tabs a[href="#agency"]').hidden = false;
+if (AG) {
   $("t-agency").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.agcat) A.cats = A.cats.includes(b.dataset.agcat) ? A.cats.filter(c => c !== b.dataset.agcat) : A.cats.concat(b.dataset.agcat);
     else if (b.dataset.agsg) A.sg = A.sg === b.dataset.agsg ? "" : b.dataset.agsg;
@@ -726,14 +765,59 @@ if (AG) { document.querySelector('#tabs a[href="#agency"]').hidden = false;
   $("agsg").addEventListener("change", e => { A.sg = e.target.value; drawAgency(); });
   $("agq").addEventListener("input", e => { A.q = e.target.value; drawAgency(); }); }
 
-const DRAW = { agency: drawAgency, guideline: drawGuideline, review: drawReview, summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
-function draw() { DRAW[S.tab](); }
+/* ── 소방서·119안전센터·보건소 (공용 화면) ── */
+const CAT = { station: "소방서", center: "119안전센터", health: "보건소", helipad: "닥터헬기 인계점" }, C = { sg: "", q: "" };
+const PADS = RC && RC.pads ? RC.pads.map(p => ["닥터헬기 인계점", p[0], p[1], p[2], "", ""]) : [];      // 유관기관 행과 같은 모양(우편번호 없음)
+const catAll = () => S.tab === "helipad" ? PADS : AG.rows.filter(r => r[0] === CAT[S.tab]);
+const catRows = () => catAll().filter(r => !C.q || norm(r[2] + r[3]).includes(norm(C.q)));
+function drawCat() {
+  const cat = CAT[S.tab], pad = S.tab === "helipad", all = catRows(), rs = all.filter(r => !C.sg || r[1] === C.sg), sgs = [...new Set(catAll().map(r => r[1]))].sort(ko);
+  $("catlead").innerHTML = pad ? `경기도 <em>닥터헬기(응급의료 전용헬기) 인계점</em> ${PADS.length}곳의 이름과 주소입니다. 소방헬기 인계점은 추가 예정입니다.`
+    : `경기도 <em>${cat}</em> ${catAll().length}곳의 주소와 우편번호입니다.`;
+  const amb = cat === "119안전센터" && RC ? ` · 구급차 ${C.sg || "경기도"} ${C.sg ? (RC.fire.by[C.sg] || {}).amb ?? 0 : Object.values(RC.fire.by).reduce((a, v) => a + (v.amb || 0), 0)}대(${RC.fire.amb_asof})` : "";
+  $("catsrc").textContent = pad ? `출처: 경기 응급의료 전용헬기 인계점 현황 ${RC.helipad.map(h => `${h.label} ${h.n}곳`).join(" → ")} · 자료 만든 날 ${RC.made}`
+    : `출처: ${AG.src[cat]}${amb} · 자료 만든 날 ${AG.made}`;
+  $("cattitle").textContent = `${cat} 목록 · ${C.sg || "경기도"} ${rs.length}곳`;
+  $("catchips").innerHTML = sgs.map(sg => `<button class="chip" type="button" data-catsg="${esc(sg)}" aria-pressed="${C.sg === sg}">${esc(sg)} <b>${all.filter(r => r[1] === sg).length}</b></button>`).join("");
+  $("catlist").innerHTML = `<thead><tr><th>시군</th><th>${pad ? "인계점" : "기관명"}</th><th>주소</th>${pad ? "" : "<th>우편번호</th>"}</tr></thead><tbody>` +
+    (rs.length ? rs.map(r => `<tr><td style="white-space:nowrap">${esc(r[1])}</td><td><div class="hname">${esc(r[2])}</div>${r[5] ? `<div class="sub">${esc(r[5])}</div>` : ""}</td>
+      <td>${esc(r[3]) || "–"}</td>${pad ? "" : `<td>${esc(r[4]) || "–"}</td>`}</tr>`).join("") : empty(4, "조건에 맞는 곳이 없습니다.")) + `</tbody>`;
+  const chg = (pad || cat === "119안전센터") && RC ? rvItems().filter(it => it.cat === cat && (!C.sg || it.sigun === C.sg)) : null, kc = { 추가: "add", 폐지: "del", 변경: "chg" };
+  $("catchg").hidden = !chg;
+  if (!chg) return;
+  $("catchgtitle").textContent = `바뀐 곳 · ${C.sg || "경기도"} ${chg.length}건`;
+  $("catchglist").innerHTML = `<thead><tr><th>시군</th><th>대상</th><th>변경</th><th>변경 전</th><th>변경 후</th><th>시점</th></tr></thead><tbody>` +
+    (chg.length ? chg.map(it => `<tr><td style="white-space:nowrap">${esc(it.sigun)}</td><td><div class="hname">${esc(it.name)}</div><div class="sub">${esc(it.note)}</div></td>
+      <td><span class="kind ${kc[it.type] || "chg"}">${esc(it.type)}</span></td><td>${esc(it.before) || "–"}</td><td>${esc(it.after) || "–"}</td><td>${esc(it.when)}</td></tr>`).join("") : empty(6, "바뀐 곳이 없습니다.")) + `</tbody>`;
+}
+$("catq").addEventListener("input", e => { C.q = e.target.value; drawCat(); });
+
+/* ── 메뉴: 큰 탭(묶음) → 작은 메뉴 → 화면들. 주소(#summary 등)는 화면 이름 그대로 ── */
+const GROUPS = [
+  { id: "hosp", name: "응급의료기관", title: "응급의료기관 종별 현황", subs: [["현황", ["summary", "region"]], ["병원 검색", ["search"]], ["종별 변경", ["changes", "flow"]], ["자료 안내", ["guide"]]] },
+  AG && { id: "station", name: "소방서", title: "경기도 소방서", subs: [["", ["station"]]] },
+  AG && { id: "center", name: "119안전센터", title: "경기도 119안전센터", subs: [["", ["center"]]] },
+  AG && { id: "health", name: "보건소", title: "경기도 보건소", subs: [["", ["health"]]] },
+  RC && RC.pads && { id: "helipad", name: "헬기 인계점", title: "경기도 헬기 인계점", subs: [["", ["helipad"]]] },
+  AG && { id: "agency", name: "배포처 목록", title: "경기도 유관기관 배포처 목록", subs: [["", ["agency"]]] },
+  RC && { id: "review", name: "지침 검토", title: "경기도 이송지침 검토", subs: [["자원 변경 검토", ["review"]], ["지침 대조", ["guideline"]]] },
+].filter(Boolean);
+const TABS = GROUPS.flatMap(g => g.subs.flatMap(s => s[1]));
+const DRAW = { agency: drawAgency, guideline: drawGuideline, review: drawReview, summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {},
+               station: drawCat, center: drawCat, health: drawCat, helipad: drawCat };
+const divOf = p => CAT[p] ? "t-cat" : "t-" + p;
+$("tabs").innerHTML = GROUPS.map(g => `<a href="#${g.subs[0][1][0]}" data-g="${g.id}">${g.name}</a>`).join("");
+function draw() { S.pages.forEach(p => DRAW[p]()); }
 function route() {
-  S.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "summary";
-  TABS.forEach(t => $("t-" + t).hidden = t !== S.tab);
-  $("sido").parentElement.hidden = ["review", "guideline", "agency"].includes(S.tab);
-  $("title").textContent = { agency: "경기도 유관기관 현황", review: "경기도 응급의료자원 변경 검토", guideline: "이송지침 대조 (관계자용)" }[S.tab] || "응급의료기관 종별 현황";
-  document.querySelectorAll("#tabs a").forEach(a => a.getAttribute("href") === "#" + S.tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const h = location.hash.slice(1), open = s => s[1].every(p => p !== "guideline" || PV);          // 지침 대조는 로그인 뒤에만
+  const g = GROUPS.find(g => g.subs.some(s => s[1].includes(h) && open(s))) || GROUPS[0], sub = g.subs.find(s => s[1].includes(h)) || g.subs[0];
+  S.pages = sub[1]; S.tab = sub[1][0];
+  document.querySelectorAll(".tab").forEach(d => d.hidden = !S.pages.some(p => divOf(p) === d.id));
+  $("sido").parentElement.hidden = g.id !== "hosp";
+  $("title").textContent = g.title;
+  document.querySelectorAll("#tabs a").forEach(a => a.dataset.g === g.id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const subs = g.subs.filter(open);
+  $("subtabs").innerHTML = subs.length > 1 ? subs.map(s => `<a href="#${s[1][0]}"${s === sub ? ' aria-current="page"' : ""}>${s[0]}</a>`).join("") : "";
   draw();
 }
 
@@ -741,6 +825,10 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const tog = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
   if (b.id === "logout") { try { sessionStorage.removeItem("egen-grade-pw"); } catch (e) {} location.hash = "summary"; location.reload(); return; }
+  if (b.dataset.catsg) { C.sg = C.sg === b.dataset.catsg ? "" : b.dataset.catsg; return drawCat(); }
+  if (b.id === "catreset") { C.sg = ""; C.q = ""; $("catq").value = ""; return drawCat(); }
+  if (b.id === "x-cat") return saveXlsx(`경기도_${CAT[S.tab].replace(/\s/g, "_")}_${(S.tab === "helipad" ? RC : AG).made.replace(/-/g, "")}`,
+    [["번호", "시/군", "기관명", "주소", "우편번호", "비고"]].concat(catRows().filter(r => !C.sg || r[1] === C.sg).map((r, i) => [i + 1, r[1], r[2], r[3], r[4], r[5]])));
   if (b.id === "login") { $("loginform").hidden = false; $("login").hidden = true; $("pw").focus(); return; }
   if (b.dataset.gdcat) { G.cats = tog(G.cats, b.dataset.gdcat); return drawGuideline(); }
   if (b.dataset.gdstate) { G.states = tog(G.states, b.dataset.gdstate); return drawGuideline(); }
@@ -799,7 +887,7 @@ document.addEventListener("change", e => { const d = e.target.dataset;
   else if (d.rvmemo) { rvSaved[d.rvmemo + "#memo"] = e.target.value; store(RV_KEY, rvSaved); }
   else if (d.gdid) { (gdSaved[d.gdid] ||= {}).d = e.target.value; store(GD_KEY, gdSaved); drawGuideline(); }
   else if (d.gdmemo) { (gdSaved[d.gdmemo] ||= {}).m = e.target.value; store(GD_KEY, gdSaved); } });
-if (RC) { document.querySelector('#tabs a[href="#review"]').hidden = false;
+if (RC) {
   $("rvsg").innerHTML = `<option value="">전체</option>` + [...new Set(rvItems().map(it => it.sigun))].sort(ko).map(v => `<option>${esc(v)}</option>`).join("");
   $("rvwhen").innerHTML = `<option value="">전체</option>` + [...new Set(rvItems().map(it => it.when))].map(v => `<option>${esc(v)}</option>`).join("");
   $("rvsg").addEventListener("change", e => { R.sg = e.target.value; drawReview(); });
