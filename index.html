@@ -160,7 +160,7 @@ footer p { margin: 0; }
 </div>
 <nav class="gnb"><div class="in" id="tabs">
   <a href="#summary">요약</a><a href="#search">병원 검색</a><a href="#changes">변경 목록</a>
-  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a><a href="#review" hidden>자원 변경 검토</a><a href="#guideline" hidden>지침 대조</a>
+  <a href="#flow">변경 흐름</a><a href="#region">지역별</a><a href="#guide">분류 기준</a><a href="#review" hidden>자원 변경 검토</a><a href="#agency" hidden>유관기관</a><a href="#guideline" hidden>지침 대조</a>
 </div></nav>
 
 <main class="in">
@@ -331,6 +331,30 @@ footer p { margin: 0; }
       <p class="note">'지침 검토' 표시는 이 컴퓨터의 이 브라우저에만 저장됩니다. 다른 사람과 나누려면 엑셀로 받아 전달하세요.</p>
     </section>
   </div>
+  <!-- 유관기관 (output/agencies.js 가 있을 때만 보임) -->
+  <div class="tab" id="t-agency" hidden>
+    <div>
+      <div class="banner"><p>경기도의 <em>응급의료기관·보건소·소방서·119안전센터</em> 주소와 우편번호를 한곳에 모았습니다. 조건으로 고른 목록을 <em>배포처 목록 엑셀</em>로 받을 수 있습니다.</p></div>
+      <div class="bannerbody"><p class="note" id="agsrc"></p></div>
+    </div>
+    <section>
+      <h2>시군별 기관 수</h2>
+      <p class="note">시군을 누르면 아래 목록이 그 시군으로 좁혀집니다.</p>
+      <div class="scroll"><table id="agarea"></table></div>
+    </section>
+    <section>
+      <div class="rowhead"><h2 id="agtitle">기관 목록</h2><button class="ghost" id="x-agency" type="button">배포처 목록 엑셀로 받기</button></div>
+      <div class="controls"><span class="note">구분</span><div class="chips" id="agcats"></div></div>
+      <div class="controls">
+        <label>시군 <select id="agsg"></select></label>
+        <label>이름·주소 <input id="agq" type="search" placeholder="예: 보건소, 가화로"></label>
+        <label>기관당 부수 <input id="agn" type="number" min="0" value="5" style="width:5em"></label>
+        <button class="ghost" id="agreset" type="button">조건 지우기</button>
+      </div>
+      <div class="scroll"><table id="aglist"></table></div>
+      <p class="note">엑셀에는 지금 고른 목록이 번호·시/군·기관명·주소·우편번호·구분·배포 부수(A2·A4) 순으로 들어가고, 둘째 시트에 시군별 배포처 수와 부수가 들어갑니다. 우편번호가 빈 곳은 공개 자료에 없는 곳입니다.</p>
+    </section>
+  </div>
   <!-- 지침 대조 (관계자용: output/private.js 를 비밀번호로 풀었을 때만 보임) -->
   <div class="tab" id="t-guideline" hidden>
     <div>
@@ -364,6 +388,7 @@ footer p { margin: 0; }
 
 <script src="output/data.js"></script>
 <script src="output/changes.js"></script>
+<script src="output/agencies.js"></script>
 <script src="output/private.js"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script>
@@ -373,7 +398,7 @@ const NONE_LONG = "응급의료기관/응급실 아닌 의료기관";
 const GS = [0, 1, 2, 3, 4], GSX = [0, 1, 2, 3, 4, -1];
 const KIND = { up: "▲ 승급", down: "▼ 강등", new: "＋ 신규 지정", out: "－ 지정 해제", same: "변동 없음" };
 const RC = window.RESOURCE_CHANGES;                   // 자원 변경 자료(없으면 탭을 숨김)
-const TABS = ["summary", "search", "changes", "flow", "region", "guide"].concat(RC ? ["review"] : []);
+const TABS = ["summary", "search", "changes", "flow", "region", "guide"].concat(RC ? ["review"] : [], window.AGENCIES ? ["agency"] : []);
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const cls = g => g < 0 ? "cx" : "c" + g;
@@ -659,13 +684,55 @@ function saveGuideline() {
   XLSX.writeFile(wb, `중증외상_이송지침_보완정보_제안_${PV.made}.xlsx`);
 }
 
-const DRAW = { guideline: drawGuideline, review: drawReview, summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
+/* ── 유관기관 ── (행 = [구분, 시군, 기관명, 주소, 우편번호, 비고]) */
+const AG = window.AGENCIES, A = { cats: [], sg: "", q: "" };
+const agPass = (r, skip) => (skip === "cat" || !A.cats.length || A.cats.includes(r[0])) && (skip === "sg" || !A.sg || r[1] === A.sg) && (!A.q || norm(r[2] + r[3]).includes(norm(A.q)));
+function drawAgency() {
+  const rs = AG.rows.filter(r => agPass(r)), sgs = [...new Set(AG.rows.map(r => r[1]))].sort(ko);
+  $("agsrc").textContent = AG.cats.map(c => `${c}: ${AG.src[c]}`).join(" · ") + ` · 자료 만든 날 ${AG.made}`;
+  $("agcats").innerHTML = AG.cats.map(c => `<button class="chip" type="button" data-agcat="${c}" aria-pressed="${A.cats.includes(c)}">${c} <b>${AG.rows.filter(r => r[0] === c && agPass(r, "cat")).length}</b></button>`).join("");
+  $("agsg").innerHTML = `<option value="">경기도 전체</option>` + sgs.map(s => `<option${s === A.sg ? " selected" : ""}>${esc(s)}</option>`).join("");
+  $("agarea").innerHTML = `<thead><tr><th>시군</th>${AG.cats.map(c => `<th class="num">${c}</th>`).join("")}<th class="num">합계</th></tr></thead><tbody>` +
+    sgs.map(sg => { const its = AG.rows.filter(r => r[1] === sg);
+      return `<tr class="${A.sg === sg ? "on" : ""}"><td><button type="button" class="link" data-agsg="${esc(sg)}">${esc(sg)}</button></td>${AG.cats.map(c => `<td class="num">${its.filter(r => r[0] === c).length || "·"}</td>`).join("")}<td class="num"><b>${its.length}</b></td></tr>`; }).join("") +
+    `<tr><td><b>경기도</b></td>${AG.cats.map(c => `<td class="num"><b>${AG.rows.filter(r => r[0] === c).length}</b></td>`).join("")}<td class="num"><b>${AG.rows.length}</b></td></tr></tbody>`;
+  $("agtitle").textContent = `기관 목록 · ${A.sg || "경기도"} ${rs.length}곳`;
+  $("aglist").innerHTML = `<thead><tr><th>구분</th><th>시군</th><th>기관명</th><th>주소</th><th>우편번호</th></tr></thead><tbody>` +
+    (rs.length ? rs.map(r => `<tr><td style="white-space:nowrap">${esc(r[0])}</td><td style="white-space:nowrap">${esc(r[1])}</td><td><div class="hname">${esc(r[2])}</div>${r[5] ? `<div class="sub">${esc(r[5])}</div>` : ""}</td>
+      <td>${esc(r[3]) || "–"}</td><td>${esc(r[4]) || "–"}</td></tr>`).join("") : empty(5, "조건에 맞는 기관이 없습니다.")) + `</tbody>`;
+}
+function saveAgency() {
+  const rs = AG.rows.filter(r => agPass(r)), n = +$("agn").value || 0, sum = rs.length * n;
+  const list = [["번호", "시/군", "기관명", "주소", "우편번호", "구분", "배포 부수(A2)", "배포 부수(A4)", "비고"]]
+    .concat(rs.map((r, i) => [i + 1, r[1], r[2], r[3], r[4], r[0], n, n, r[5]]), [["합계", "", "", "", "", "", sum, sum, ""]]);
+  const cats = AG.cats.filter(c => rs.some(r => r[0] === c)), sgs = [...new Set(rs.map(r => r[1]))].sort(ko);
+  const total = [["NO", "지역", ...cats, "배포처 수", "수량(종류별 부수)"]]
+    .concat(sgs.map((sg, i) => { const its = rs.filter(r => r[1] === sg); return [i + 1, sg, ...cats.map(c => its.filter(r => r[0] === c).length), its.length, its.length * n]; }),
+            [["", "합계", ...cats.map(c => rs.filter(r => r[0] === c).length), rs.length, sum]]);
+  const name = `배포처_목록_${(A.sg || "경기도")}_${AG.made.replace(/-/g, "")}`;
+  if (!window.XLSX) return saveXlsx(name, list);
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(list);
+  ws["!cols"] = [6, 10, 34, 52, 10, 13, 12, 12, 24].map(w => ({ wch: w }));
+  XLSX.utils.book_append_sheet(wb, ws, `배포처 목록(${rs.length}곳, ${sum}부)`); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(total), "총 배포수량");
+  XLSX.writeFile(wb, name + ".xlsx");
+}
+if (AG) { document.querySelector('#tabs a[href="#agency"]').hidden = false;
+  $("t-agency").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.agcat) A.cats = A.cats.includes(b.dataset.agcat) ? A.cats.filter(c => c !== b.dataset.agcat) : A.cats.concat(b.dataset.agcat);
+    else if (b.dataset.agsg) A.sg = A.sg === b.dataset.agsg ? "" : b.dataset.agsg;
+    else if (b.id === "agreset") { A.cats = []; A.sg = ""; A.q = ""; $("agq").value = ""; }
+    else if (b.id === "x-agency") return saveAgency(); else return;
+    drawAgency(); });
+  $("agsg").addEventListener("change", e => { A.sg = e.target.value; drawAgency(); });
+  $("agq").addEventListener("input", e => { A.q = e.target.value; drawAgency(); }); }
+
+const DRAW = { agency: drawAgency, guideline: drawGuideline, review: drawReview, summary: drawSummary, search: () => { drawSearch(); drawBatch(); }, changes: drawChanges, flow: drawFlow, region: drawRegion, guide: () => {} };
 function draw() { DRAW[S.tab](); }
 function route() {
   S.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "summary";
   TABS.forEach(t => $("t-" + t).hidden = t !== S.tab);
-  $("sido").parentElement.hidden = ["review", "guideline"].includes(S.tab);
-  $("title").textContent = { review: "경기도 응급의료자원 변경 검토", guideline: "이송지침 대조 (관계자용)" }[S.tab] || "응급의료기관 종별 현황";
+  $("sido").parentElement.hidden = ["review", "guideline", "agency"].includes(S.tab);
+  $("title").textContent = { agency: "경기도 유관기관 현황", review: "경기도 응급의료자원 변경 검토", guideline: "이송지침 대조 (관계자용)" }[S.tab] || "응급의료기관 종별 현황";
   document.querySelectorAll("#tabs a").forEach(a => a.getAttribute("href") === "#" + S.tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   draw();
 }
